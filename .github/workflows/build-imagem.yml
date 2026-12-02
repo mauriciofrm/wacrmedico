@@ -29,7 +29,9 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/mauriciofrm/wacrmedico:latest
+          tags: |
+            ghcr.io/mauriciofrm/wacrmedico:latest
+            ghcr.io/mauriciofrm/wacrmedico:v${{ github.run_number }}
           build-args: |
             NEXT_PUBLIC_SUPABASE_URL=https://qtivaldtjdtabfikoftu.supabase.co
             NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
