@@ -17,13 +17,13 @@
     "linkInvalid": "Não foi possível entrar com esse link. Se estava confirmando seu e-mail, ele já pode estar verificado — basta entrar abaixo. Para redefinir a senha, peça um novo link e abra-o no mesmo navegador em que o solicitou."
   },
   "Sidebar": {
-    "title": "Modelo de CRM para WhatsApp",
+    "title": "CRM da Clínica",
     "primaryNav": "Principal",
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
-    "contacts": "Contatos",
-    "pipelines": "Pipelines",
+    "contacts": "Pacientes",
+    "pipelines": "Atendimentos",
     "broadcasts": "Disparos",
     "automations": "Automações",
     "flows": "Fluxos",
@@ -47,8 +47,8 @@
     "dashboard": "Painel",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
-    "contacts": "Contatos",
-    "pipelines": "Pipelines",
+    "contacts": "Pacientes",
+    "pipelines": "Atendimentos",
     "broadcasts": "Disparos",
     "automations": "Automações",
     "settings": "Configurações",
@@ -75,7 +75,7 @@
       "title": "Atividade recente",
       "viewAll": "Ver tudo →",
       "noActivity": "Nenhuma atividade ainda",
-      "noActivityHint": "A atividade de mensagens, negócios, disparos e automações aparecerá aqui.",
+      "noActivityHint": "A atividade de mensagens, atendimentos, disparos e automações aparecerá aqui.",
       "showingOf": "Mostrando {visible} de {totalLoaded}{plus}",
       "show": "Mostrar",
       "timeS": "há {sec}s",
@@ -85,10 +85,10 @@
       "items": {
         "newMessage": "Nova mensagem de {who}",
         "newMessages": "{who} enviou {count} mensagens",
-        "newContact": "Novo contato: {name}",
-        "dealInStage": "Negócio \"{title}\" em {stage}",
-        "dealUpdated": "Negócio \"{title}\" atualizado",
-        "broadcastSent": "Disparo \"{name}\" enviado para {count} contatos",
+        "newContact": "Novo paciente: {name}",
+        "dealInStage": "Atendimento \"{title}\" em {stage}",
+        "dealUpdated": "Atendimento \"{title}\" atualizado",
+        "broadcastSent": "Disparo \"{name}\" enviado para {count} pacientes",
         "broadcastStatus": "Disparo \"{name}\" {status} ({count} destinatários)",
         "broadcastStatusNames": {
           "draft": "em rascunho",
@@ -100,7 +100,7 @@
         "automationFailed": "Automação \"{name}\" falhou para {who}",
         "automationTriggered": "Automação \"{name}\" acionada para {who}",
         "unknown": "Desconhecido",
-        "aContact": "um contato",
+        "aContact": "um paciente",
         "automationFallback": "Automação"
       }
     },
@@ -121,7 +121,7 @@
           "afternoon": "Boa tarde",
           "evening": "Boa noite"
         },
-        "contextWaiting": "{count, plural, =1 {1 cliente aguarda resposta há {wait}.} other {# clientes aguardam resposta; o maior tempo de espera é de {wait}.}}",
+        "contextWaiting": "{count, plural, =1 {1 paciente aguarda resposta há {wait}.} other {# pacientes aguardam resposta; o maior tempo de espera é de {wait}.}}",
         "contextClear": "Ninguém está aguardando resposta agora.",
         "contextSetup": "Conclua a configuração para começar a receber mensagens do WhatsApp aqui.",
         "rangeLabel": "Período",
@@ -132,8 +132,8 @@
           "90": "90 dias"
         },
         "new": "Novo",
-        "newContact": "Novo contato",
-        "newDeal": "Novo negócio",
+        "newContact": "Novo paciente",
+        "newDeal": "Novo atendimento",
         "newBroadcast": "Novo disparo",
         "newAutomation": "Nova automação"
       },
@@ -165,7 +165,7 @@
         "title": "Mensagens com falha",
         "description": "Mensagens que o WhatsApp não entregou nas últimas 24 horas.",
         "empty": "Nenhuma mensagem com falha nas últimas 24 horas.",
-        "unknownContact": "Contato desconhecido",
+        "unknownContact": "Paciente desconhecido",
         "unknownReason": "O WhatsApp não informou o motivo.",
         "reasonWithCode": "{reason} (erro {code})",
         "showingLatest": "Mostrando as {shown} mais recentes de {total}."
@@ -174,11 +174,11 @@
         "newConversations": "Novas conversas",
         "newConversationsInfo": "Conversas iniciadas neste período.",
         "medianReply": "Tempo mediano da primeira resposta",
-        "medianReplyInfo": "Tempo típico entre a primeira mensagem sem resposta de um cliente e a resposta de um colega. Respostas da IA e de automações não contam.",
+        "medianReplyInfo": "Tempo típico entre a primeira mensagem sem resposta de um paciente e a resposta de um colega. Respostas da IA e de automações não contam.",
         "resolved": "Resolvidas",
         "resolvedInfo": "Conversas fechadas neste período.",
-        "dealsWon": "Negócios ganhos",
-        "dealsWonInfo": "Negócios marcados como ganhos neste período e seu valor total.",
+        "dealsWon": "Atendimentos concluídos",
+        "dealsWonInfo": "Atendimentos marcados como concluídos neste período e seu valor total.",
         "readRate": "Taxa de leitura dos disparos",
         "readRateInfo": "Mensagens lidas divididas pelas entregues, nos disparos enviados neste período.",
         "readOfDelivered": "{read} lidas de {delivered} entregues",
@@ -216,15 +216,15 @@
         "secondPeak": "Segunda mais movimentada",
         "none": "—",
         "empty": "Nenhuma mensagem neste período",
-        "emptyHint": "As mensagens aparecem aqui quando os clientes escrevem para você."
+        "emptyHint": "As mensagens aparecem aqui quando os pacientes escrevem para você."
       },
       "queue": {
         "title": "Fila de respostas",
         "description": "Quem espera há mais tempo primeiro",
         "openInbox": "Abrir caixa de entrada",
         "empty": "Tudo em dia",
-        "emptyHint": "Nenhum cliente está aguardando resposta.",
-        "unknownContact": "Contato desconhecido",
+        "emptyHint": "Nenhum paciente está aguardando resposta.",
+        "unknownContact": "Paciente desconhecido",
         "noPreview": "Sem prévia",
         "windowLeft": "Tempo restante para responder gratuitamente: {time}",
         "handedOff": "Transferida pela IA",
@@ -232,19 +232,19 @@
         "unassigned": "Sem responsável"
       },
       "pipeline": {
-        "title": "Pipeline",
-        "description": "Negócios abertos por etapa",
-        "link": "Pipelines",
-        "choosePipeline": "Escolha um pipeline",
-        "deals": "{count, plural, =1 {1 negócio} other {# negócios}}",
+        "title": "Funil",
+        "description": "Atendimentos abertos por etapa",
+        "link": "Funis",
+        "choosePipeline": "Escolha um funil",
+        "deals": "{count, plural, =1 {1 atendimento} other {# atendimentos}}",
         "open": "Em aberto",
-        "winRate": "Taxa de ganho",
-        "avgToWin": "Tempo médio até ganhar",
+        "winRate": "Taxa de conclusão",
+        "avgToWin": "Tempo médio até concluir",
         "days": "{count, plural, =1 {1 dia} other {# dias}}",
         "none": "—",
-        "idle": "{count, plural, =1 {1 negócio aberto está} other {# negócios abertos estão}} sem atividade há 7 dias ou mais",
-        "empty": "Nenhum negócio aberto",
-        "emptyHint": "Crie negócios em Pipelines para vê-los aqui."
+        "idle": "{count, plural, =1 {1 atendimento aberto está} other {# atendimentos abertos estão}} sem atividade há 7 dias ou mais",
+        "empty": "Nenhum atendimento aberto",
+        "emptyHint": "Crie atendimentos em Funis para vê-los aqui."
       },
       "team": {
         "title": "Equipe",
@@ -295,13 +295,13 @@
         "steps": {
           "whatsapp": {
             "title": "Conecte seu número do WhatsApp",
-            "description": "Vincule o número para o qual seus clientes escrevem.",
+            "description": "Vincule o número para o qual seus pacientes escrevem.",
             "action": "Conectar"
           },
           "contacts": {
-            "title": "Adicione seus contatos",
-            "description": "Importe contatos de um CSV ou aguarde: eles são adicionados automaticamente quando enviam mensagens.",
-            "action": "Adicionar contatos"
+            "title": "Adicione seus pacientes",
+            "description": "Importe pacientes de um CSV ou aguarde: eles são adicionados automaticamente quando enviam mensagens.",
+            "action": "Adicionar pacientes"
           },
           "template": {
             "title": "Obtenha a aprovação de um modelo de mensagem",
@@ -315,7 +315,7 @@
           }
         },
         "previewTitle": "Seus números vão aparecer aqui",
-        "previewHint": "Quando os clientes começarem a escrever, esta página mostra quem está esperando, a rapidez das respostas da equipe e como estão seus negócios e campanhas.",
+        "previewHint": "Quando os pacientes começarem a escrever, esta página mostra quem está esperando, a rapidez das respostas da equipe e como estão seus atendimentos e campanhas.",
         "previewAction": "Abrir caixa de entrada"
       },
       "duration": {
@@ -352,10 +352,10 @@
     },
     "messageThread": {
       "backToConversations": "Voltar às conversas",
-      "hideContactPanel": "Ocultar painel do contato",
-      "showContactPanel": "Mostrar painel do contato",
-      "hideContact": "Ocultar contato",
-      "showContact": "Mostrar contato",
+      "hideContactPanel": "Ocultar painel do paciente",
+      "showContactPanel": "Mostrar painel do paciente",
+      "hideContact": "Ocultar paciente",
+      "showContact": "Mostrar paciente",
       "refresh": "Atualizar",
       "loadOlder": "Carregar mensagens anteriores",
       "loadingOlder": "Carregando…",
@@ -376,7 +376,7 @@
       "selectConversationHint": "Escolha uma conversa à esquerda para começar a enviar mensagens",
       "today": "Hoje",
       "yesterday": "Ontem",
-      "customer": "Cliente",
+      "customer": "Paciente",
       "unknown": "Desconhecido",
       "sendFailed": "Falha ao enviar: {reason}",
       "sendTemplateFailed": "Falha ao enviar o modelo: {reason}",
@@ -392,11 +392,11 @@
       "expired": "Expirada",
       "xhRemaining": "{hours}h restantes",
       "xmRemaining": "{minutes}min restantes",
-      "noCustomerMessages": "Nenhuma mensagem do cliente"
+      "noCustomerMessages": "Nenhuma mensagem do paciente"
     },
     "composer": {
       "draftHint": "Toque em ✨ para redigir uma resposta com IA — você pode editá-la antes de enviar",
-      "sessionExpiredHint": "A sessão de 24 horas expirou. Use um modelo para retomar o contato.",
+      "sessionExpiredHint": "A sessão de 24 horas expirou. Use um modelo para retomar o paciente.",
       "templates": "Modelos",
       "readOnlyPlaceholder": "Somente leitura — visualizadores podem navegar, mas não responder",
       "sessionExpiredPlaceholder": "Sessão expirada - use um modelo",
@@ -496,7 +496,7 @@
     "templatePicker": {
       "sendTemplate": "Enviar modelo",
       "fillPlaceholders": "Preencha as variáveis para visualizar este modelo. A Meta exige um valor para cada variável.",
-      "pickTemplate": "Escolha um modelo aprovado do WhatsApp para enviar a este contato.",
+      "pickTemplate": "Escolha um modelo aprovado do WhatsApp para enviar a este paciente.",
       "noApprovedTemplates": "Nenhum modelo aprovado",
       "noApprovedTemplatesHint": "Crie um modelo no Gerenciador do WhatsApp da Meta, aguarde a aprovação e depois sincronize-o em Configurações → Modelos.",
       "preview": "Pré-visualização",
@@ -512,17 +512,17 @@
       "urlButtonVarLabel": "Botão de URL \"{text}\" — valor para {var}"
     },
     "sidebar": {
-      "contactInfo": "Informações do contato",
+      "contactInfo": "Informações do paciente",
       "tags": "Tags",
       "notes": "Notas",
-      "deals": "Negócios",
+      "deals": "Atendimentos",
       "noTags": "Sem tags",
       "addTags": "Adicionar tags",
       "availableTags": "Tags disponíveis",
       "noAvailableTags": "Nenhuma tag foi criada ainda.",
       "removeTag": "Remover {tag}",
-      "tagUpdateFailed": "Não foi possível atualizar as tags do contato.",
-      "noDeals": "Sem negócios",
+      "tagUpdateFailed": "Não foi possível atualizar as tags do paciente.",
+      "noDeals": "Sem atendimentos",
       "addNotePlaceholder": "Adicionar uma nota..."
     },
     "aiBanner": {
@@ -538,13 +538,13 @@
   },
   "Contacts": {
     "page": {
-      "title": "Contatos",
-      "subtitle": "Gerencie sua lista de contatos. {count, plural, =1 {# contato no total.} other {# contatos no total.}}",
-      "subtitleZero": "Gerencie sua lista de contatos.",
+      "title": "Pacientes",
+      "subtitle": "Gerencie sua lista de pacientes. {count, plural, =1 {# paciente no total.} other {# pacientes no total.}}",
+      "subtitleZero": "Gerencie sua lista de pacientes.",
       "customFieldsBtn": "Campos personalizados",
-      "selectAllOnPage": "Selecionar todos os contatos desta página",
+      "selectAllOnPage": "Selecionar todos os pacientes desta página",
       "importBtn": "Importar",
-      "addContactBtn": "Adicionar contato",
+      "addContactBtn": "Adicionar paciente",
       "searchPlaceholder": "Buscar por nome, telefone ou e-mail...",
       "filterByTags": "Filtrar por tags",
       "clearAll": "Limpar tudo",
@@ -560,35 +560,35 @@
         "tags": "Tags",
         "createdAt": "Criado em"
       },
-      "loading": "Carregando contatos...",
-      "noContactsMatch": "Nenhum contato corresponde aos seus filtros.",
-      "noContactsYet": "Nenhum contato ainda.",
-      "addFirstContact": "Adicione seu primeiro contato",
+      "loading": "Carregando pacientes...",
+      "noContactsMatch": "Nenhum paciente corresponde aos seus filtros.",
+      "noContactsYet": "Nenhum paciente ainda.",
+      "addFirstContact": "Adicione seu primeiro paciente",
       "unnamed": "Sem nome",
       "editAction": "Editar",
       "deleteAction": "Excluir",
       "showingPagination": "Mostrando {start}-{end} de {total}",
       "pageCount": "Página {page} de {total}",
-      "deleteContactTitle": "Excluir contato",
+      "deleteContactTitle": "Excluir paciente",
       "deleteContactDesc": "Tem certeza de que deseja excluir {name}? Esta ação não pode ser desfeita.",
       "cancel": "Cancelar",
       "deleteBtn": "Excluir",
-      "deleteBulkTitle": "Excluir contatos",
-      "deleteBulkDesc": "Tem certeza de que deseja excluir os {count} contatos selecionados? Esta ação não pode ser desfeita.",
-      "toastFailedLoad": "Falha ao carregar os contatos",
-      "toastFailedDelete": "Falha ao excluir o contato",
-      "toastDeleted": "Contato excluído",
-      "toastBulkFailedDelete": "Falha ao excluir os contatos",
-      "toastBulkDeleted": "{count, plural, =1 {# contato excluído} other {# contatos excluídos}}",
+      "deleteBulkTitle": "Excluir pacientes",
+      "deleteBulkDesc": "Tem certeza de que deseja excluir os {count} pacientes selecionados? Esta ação não pode ser desfeita.",
+      "toastFailedLoad": "Falha ao carregar os pacientes",
+      "toastFailedDelete": "Falha ao excluir o paciente",
+      "toastDeleted": "Paciente excluído",
+      "toastBulkFailedDelete": "Falha ao excluir os pacientes",
+      "toastBulkDeleted": "{count, plural, =1 {# paciente excluído} other {# pacientes excluídos}}",
       "filterByTag": "Filtrar por {name}",
       "removeTagFilter": "Remover o filtro {name}",
       "selectContact": "Selecionar {name}"
     },
     "form": {
-      "addTitle": "Adicionar contato",
-      "addDesc": "Crie um novo contato. O número de telefone é obrigatório.",
-      "editTitle": "Editar contato",
-      "editDesc": "Atualize os dados e as tags do contato.",
+      "addTitle": "Adicionar paciente",
+      "addDesc": "Crie um novo paciente. O número de telefone é obrigatório.",
+      "editTitle": "Editar paciente",
+      "editDesc": "Atualize os dados e as tags do paciente.",
       "nameLabel": "Nome",
       "namePlaceholder": "Maria Silva",
       "phoneLabel": "Número de telefone",
@@ -603,16 +603,16 @@
       "noTagsFound": "Nenhuma tag encontrada.",
       "createTagAction": "Criar tag \"{value}\"",
       "cancel": "Cancelar",
-      "save": "Salvar contato",
+      "save": "Salvar paciente",
       "update": "Atualizar",
       "create": "Criar",
-      "toastSuccessAdd": "Contato criado com sucesso",
-      "toastSuccessEdit": "Contato atualizado com sucesso",
-      "toastError": "Falha ao salvar o contato",
-      "toastConflict": "Já existe um contato com este número de telefone",
+      "toastSuccessAdd": "Paciente criado com sucesso",
+      "toastSuccessEdit": "Paciente atualizado com sucesso",
+      "toastError": "Falha ao salvar o paciente",
+      "toastConflict": "Já existe um paciente com este número de telefone",
       "viewExisting": "Ver {name}",
-      "dupExact": "Já existe um contato com este número de telefone.",
-      "dupSimilar": "Já existe um contato com um número muito parecido.",
+      "dupExact": "Já existe um paciente com este número de telefone.",
+      "dupSimilar": "Já existe um paciente com um número muito parecido.",
       "loadingTags": "Carregando tags...",
       "noTagsAvailable": "Nenhuma tag disponível. Crie tags em Configurações.",
       "phoneRequired": "O número de telefone é obrigatório",
@@ -626,10 +626,10 @@
         "activity": "Atividade",
         "notes": "Notas",
         "custom": "Campos personalizados",
-        "deals": "Negócios",
+        "deals": "Atendimentos",
         "tags": "Tags",
         "noTags": "Sem tags",
-        "noDeals": "Sem negócios",
+        "noDeals": "Sem atendimentos",
         "addNotePlaceholder": "Adicionar uma nota..."
       },
       "actions": {
@@ -637,9 +637,9 @@
         "message": "Mensagem",
         "delete": "Excluir"
       },
-      "contactInfo": "Informações do contato",
+      "contactInfo": "Informações do paciente",
       "unnamed": "Desconhecido",
-      "contactDetailsDesc": "Dados do contato",
+      "contactDetailsDesc": "Dados do paciente",
       "name": "Nome",
       "phone": "Telefone",
       "email": "E-mail",
@@ -660,10 +660,10 @@
         "noNotes": "Nenhuma nota ainda."
       },
       "dealsTab": {
-        "noDeals": "Nenhum negócio ainda"
+        "noDeals": "Nenhum atendimento ainda"
       },
       "tagsTab": {
-        "clickTagDesc": "Clique em uma tag para adicioná-la ou removê-la deste contato.",
+        "clickTagDesc": "Clique em uma tag para adicioná-la ou removê-la deste paciente.",
         "noTagsAvailable": "Nenhuma tag disponível. Crie tags em Configurações."
       },
       "sendTemplateBtn": "Enviar modelo",
@@ -671,8 +671,8 @@
       "saveCustomFieldsBtn": "Salvar campos personalizados",
       "toastPhoneRequired": "O número de telefone é obrigatório",
       "toastPhoneNeedsCountryCode": "Inclua o código do país — o número deve começar com + (ex.: +5511999990000)",
-      "toastUpdateFailed": "Falha ao atualizar o contato",
-      "toastUpdated": "Contato atualizado",
+      "toastUpdateFailed": "Falha ao atualizar o paciente",
+      "toastUpdated": "Paciente atualizado",
       "toastNotAuthenticated": "Não autenticado",
       "toastNoteAddFailed": "Falha ao adicionar a nota",
       "toastNoteAdded": "Nota adicionada",
@@ -685,15 +685,15 @@
       "networkError": "erro de rede"
     },
     "importModal": {
-      "title": "Importar contatos",
+      "title": "Importar pacientes",
       "desc": "Envie um CSV com uma coluna <phoneCode>phone</phoneCode> obrigatória. Opcionais: <nameCode>name</nameCode>, <emailCode>email</emailCode>, <companyCode>company</companyCode>, <tagsCode>tags</tagsCode> (separadas por vírgula; coloque células com várias tags entre aspas).",
       "uploadDropzone": "Clique para escolher um arquivo CSV",
       "uploadHint": ".csv até o limite do seu navegador",
       "rowsReady": "{count, plural, =1 {# linha pronta} other {# linhas prontas}}",
       "rowsReady_plural": "{count} linhas prontas",
       "preview": "Pré-visualização · primeiras {count}",
-      "previewTags": "{tags, plural, =1 {# tag} other {# tags}} · {contacts, plural, =1 {# contato} other {# contatos}}",
-      "previewTags_plural": "{tags} tags · {contacts} contatos",
+      "previewTags": "{tags, plural, =1 {# tag} other {# tags}} · {contacts, plural, =1 {# paciente} other {# pacientes}}",
+      "previewTags_plural": "{tags} tags · {contacts} pacientes",
       "moreRows": "+ {count, plural, =1 {# linha não exibida} other {# linhas não exibidas}}",
       "moreRows_plural": "+ {count} linhas a mais não exibidas",
       "importComplete": "Importação concluída",
@@ -717,21 +717,21 @@
       },
       "cancel": "Cancelar",
       "close": "Fechar",
-      "importBtn": "Importar {count, plural, =1 {# contato} other {# contatos}}",
-      "importBtn_plural": "Importar {count} contatos",
+      "importBtn": "Importar {count, plural, =1 {# paciente} other {# pacientes}}",
+      "importBtn_plural": "Importar {count} pacientes",
       "toastNoValidRows": "Nenhuma linha válida encontrada. Verifique se o CSV tem um cabeçalho de coluna \"phone\".",
-      "toastTagsWarning": "Contatos importados, mas algumas atribuições de tag falharam.",
-      "toastImported": "{count, plural, =1 {# contato importado} other {# contatos importados}}",
-      "toastImported_plural": "{count} contatos importados",
+      "toastTagsWarning": "Pacientes importados, mas algumas atribuições de tag falharam.",
+      "toastImported": "{count, plural, =1 {# paciente importado} other {# pacientes importados}}",
+      "toastImported_plural": "{count} pacientes importados",
       "toastTagsAssigned": "{count, plural, =1 {# atribuição de tag aplicada} other {# atribuições de tag aplicadas}}",
       "toastTagsAssigned_plural": "{count} atribuições de tag aplicadas",
       "toastTagsSkipped": "Tags desconhecidas ignoradas (crie-as primeiro em Configurações): {sample}{more}",
       "toastSkipped": "{count, plural, =1 {# duplicado ignorado} other {# duplicados ignorados}}",
       "toastSkipped_plural": "{count} duplicados ignorados",
-      "toastInvalidPhone": "{count, plural, =1 {# contato não tinha um número de telefone utilizável} other {# contatos não tinham um número de telefone utilizável}}",
-      "toastInvalidPhone_plural": "{count} contatos não tinham um número de telefone utilizável",
-      "toastFailed": "{count, plural, =1 {# contato não pôde ser importado} other {# contatos não puderam ser importados}}",
-      "toastFailed_plural": "{count} contatos não puderam ser importados",
+      "toastInvalidPhone": "{count, plural, =1 {# paciente não tinha um número de telefone utilizável} other {# pacientes não tinham um número de telefone utilizável}}",
+      "toastInvalidPhone_plural": "{count} pacientes não tinham um número de telefone utilizável",
+      "toastFailed": "{count, plural, =1 {# paciente não pôde ser importado} other {# pacientes não puderam ser importados}}",
+      "toastFailed_plural": "{count} pacientes não puderam ser importados",
       "toastError": "Falha na importação",
       "notAuthenticated": "Não autenticado",
       "notLinkedToAccount": "Seu perfil não está vinculado a uma conta.",
@@ -739,14 +739,14 @@
     },
     "customFields": {
       "title": "Campos personalizados",
-      "desc": "Defina campos extras para os contatos (ex.: CEP, origem do lead). Eles aparecem em todos os contatos e na ação de automação “Atualizar campo do contato”.",
+      "desc": "Defina campos extras para os pacientes (ex.: CEP, convênio). Eles aparecem em todos os pacientes e na ação de automação “Atualizar campo do paciente”.",
       "addField": "Adicionar",
       "fieldName": "Nome do novo campo…",
       "loading": "Carregando…",
       "empty": "Nenhum campo personalizado ainda.",
       "renameAria": "Renomear {name}",
       "deleteTitle": "Excluir campo",
-      "deleteConfirm": "Excluir \"{name}\"? Isso também remove o valor armazenado em todos os contatos. Não é possível desfazer.",
+      "deleteConfirm": "Excluir \"{name}\"? Isso também remove o valor armazenado em todos os pacientes. Não é possível desfazer.",
       "toastNoAccount": "Seu perfil não está vinculado a uma conta.",
       "toastDuplicate": "Já existe um campo chamado \"{name}\".",
       "toastCreateFailed": "Não foi possível criar o campo. Talvez você não tenha permissão.",
@@ -758,51 +758,51 @@
   },
   "Pipelines": {
     "page": {
-      "selectPipeline": "Selecionar pipeline",
-      "noPipelinesYet": "Nenhum pipeline ainda",
-      "managePipelines": "Gerenciar pipelines",
-      "addPipeline": "Adicionar pipeline",
-      "addDeal": "Adicionar negócio",
-      "createToStartTracking": "Crie um pipeline para começar a acompanhar negócios",
-      "createPipeline": "Criar pipeline",
-      "newPipeline": "Novo pipeline",
-      "pipelineName": "Nome do pipeline",
-      "pipelineNamePlaceholder": "ex.: Vendas corporativas",
-      "defaultStagesDesc": "As etapas padrão (Novo lead → Ganho) serão criadas automaticamente.",
+      "selectPipeline": "Selecionar funil",
+      "noPipelinesYet": "Nenhum funil ainda",
+      "managePipelines": "Gerenciar funis",
+      "addPipeline": "Adicionar funil",
+      "addDeal": "Adicionar atendimento",
+      "createToStartTracking": "Crie um funil para começar a acompanhar atendimentos",
+      "createPipeline": "Criar funil",
+      "newPipeline": "Novo funil",
+      "pipelineName": "Nome do funil",
+      "pipelineNamePlaceholder": "ex.: Consultas de retorno",
+      "defaultStagesDesc": "As etapas padrão (Primeiro contato → Atendido) serão criadas automaticamente.",
       "cancel": "Cancelar",
       "creating": "Criando...",
-      "createPipelineBtn": "Criar pipeline",
-      "toastFailedLoadPipelines": "Falha ao carregar os pipelines",
-      "toastFailedMoveDeal": "Falha ao mover o negócio",
-      "toastFailedCreatePipeline": "Falha ao criar o pipeline",
-      "toastPipelineCreated": "Pipeline criado",
+      "createPipelineBtn": "Criar funil",
+      "toastFailedLoadPipelines": "Falha ao carregar os funis",
+      "toastFailedMoveDeal": "Falha ao mover o atendimento",
+      "toastFailedCreatePipeline": "Falha ao criar o funil",
+      "toastPipelineCreated": "Funil criado",
       "toastNotLinkedToAccount": "Seu perfil não está vinculado a uma conta.",
-      "defaultPipelineName": "Pipeline de vendas",
+      "defaultPipelineName": "Agendamentos",
       "defaultStages": {
-        "newLead": "Novo lead",
-        "qualified": "Qualificado",
-        "proposalSent": "Proposta enviada",
-        "negotiation": "Negociação",
-        "won": "Ganho"
+        "newLead": "Primeiro contato",
+        "qualified": "Triagem",
+        "proposalSent": "Consulta agendada",
+        "negotiation": "Confirmada",
+        "won": "Atendido"
       }
     },
     "board": {
-      "dropDealHere": "Solte um negócio aqui",
-      "addDeal": "Adicionar negócio"
+      "dropDealHere": "Solte um atendimento aqui",
+      "addDeal": "Adicionar atendimento"
     },
     "card": {
       "noContact": "Sem contato",
-      "won": "Ganho",
-      "lost": "Perdido"
+      "won": "Concluído",
+      "lost": "Cancelado"
     },
     "form": {
-      "editDeal": "Editar negócio",
-      "newDeal": "Novo negócio",
+      "editDeal": "Editar atendimento",
+      "newDeal": "Novo atendimento",
       "title": "Título",
-      "titlePlaceholder": "Título do negócio",
-      "contact": "Contato",
-      "selectContact": "Selecione um contato",
-      "searchContacts": "Buscar contatos por nome ou telefone",
+      "titlePlaceholder": "Título do atendimento",
+      "contact": "Paciente",
+      "selectContact": "Selecione um paciente",
+      "searchContacts": "Buscar pacientes por nome ou telefone",
       "linkToConversation": "Vincular a uma conversa",
       "value": "Valor",
       "currency": "Moeda",
@@ -813,79 +813,79 @@
       "notes": "Notas",
       "notesPlaceholder": "Adicionar notas...",
       "status": "Status",
-      "markAsWon": "Marcar como ganho",
-      "markAsLost": "Marcar como perdido",
-      "reopenDeal": "Reabrir negócio",
+      "markAsWon": "Marcar como concluído",
+      "markAsLost": "Marcar como cancelado",
+      "reopenDeal": "Reabrir atendimento",
       "cancel": "Cancelar",
       "saving": "Salvando...",
       "saveChanges": "Salvar alterações",
-      "createDeal": "Criar negócio",
-      "deletePrompt": "Excluir este negócio?",
+      "createDeal": "Criar atendimento",
+      "deletePrompt": "Excluir este atendimento?",
       "confirm": "Confirmar",
       "deleting": "Excluindo...",
-      "deleteDeal": "Excluir negócio",
-      "toastRequired": "Título, contato e etapa são obrigatórios",
-      "toastFailedSave": "Falha ao salvar o negócio",
+      "deleteDeal": "Excluir atendimento",
+      "toastRequired": "Título, paciente e etapa são obrigatórios",
+      "toastFailedSave": "Falha ao salvar o atendimento",
       "toastNotSignedIn": "Você não está conectado",
       "toastNotLinked": "Seu perfil não está vinculado a uma conta.",
-      "toastFailedCreate": "Falha ao criar o negócio",
-      "toastUpdated": "Negócio atualizado",
-      "toastCreated": "Negócio criado",
-      "toastFailedStatus": "Falha ao atualizar o status do negócio",
-      "toastMarkedWon": "Marcado como ganho",
-      "toastMarkedLost": "Marcado como perdido",
-      "toastReopened": "Negócio reaberto",
-      "toastFailedDelete": "Falha ao excluir o negócio",
-      "toastDeleted": "Negócio excluído"
+      "toastFailedCreate": "Falha ao criar o atendimento",
+      "toastUpdated": "Atendimento atualizado",
+      "toastCreated": "Atendimento criado",
+      "toastFailedStatus": "Falha ao atualizar o status do atendimento",
+      "toastMarkedWon": "Marcado como concluído",
+      "toastMarkedLost": "Marcado como cancelado",
+      "toastReopened": "Atendimento reaberto",
+      "toastFailedDelete": "Falha ao excluir o atendimento",
+      "toastDeleted": "Atendimento excluído"
     },
     "settings": {
-      "managePipeline": "Gerenciar pipeline",
-      "deletePipeline": "Excluir pipeline",
-      "deletePipelineDesc": "Isso arquivará todos os negócios deste pipeline. Não é possível desfazer.",
+      "managePipeline": "Gerenciar funil",
+      "deletePipeline": "Excluir funil",
+      "deletePipelineDesc": "Isso arquivará todos os atendimentos deste funil. Não é possível desfazer.",
       "cancel": "Cancelar",
       "deleting": "Excluindo...",
-      "deletePipelineBtn": "Excluir pipeline",
-      "pipelineName": "Nome do pipeline",
+      "deletePipelineBtn": "Excluir funil",
+      "pipelineName": "Nome do funil",
       "stages": "Etapas",
       "newStageNamePlaceholder": "Nome da nova etapa",
       "add": "Adicionar",
-      "createNewPipeline": "Criar um novo pipeline",
+      "createNewPipeline": "Criar um novo funil",
       "saving": "Salvando...",
       "saveChanges": "Salvar alterações",
       "dragToReorder": "Arraste para reordenar",
       "changeColor": "Mudar cor",
-      "toastFailedSave": "Falha ao salvar o pipeline",
-      "toastSaved": "Pipeline salvo",
+      "toastFailedSave": "Falha ao salvar o funil",
+      "toastSaved": "Funil salvo",
       "toastFailedAddStage": "Falha ao adicionar a etapa",
-      "toastMoveOrDeleteDeals": "Mova ou exclua os negócios desta etapa primeiro",
+      "toastMoveOrDeleteDeals": "Mova ou exclua os atendimentos desta etapa primeiro",
       "toastFailedDeleteStage": "Falha ao excluir a etapa",
-      "toastFailedDeletePipeline": "Falha ao excluir o pipeline",
-      "toastDeleted": "Pipeline excluído",
+      "toastFailedDeletePipeline": "Falha ao excluir o funil",
+      "toastDeleted": "Funil excluído",
       "pickColor": "Escolher a cor {color}"
     },
     "analytics": {
-      "totalDeals": "Total de negócios",
-      "totalDealsTooltip": "Quantidade de negócios deste pipeline que não estão marcados como perdidos. Negócios ganhos continuam incluídos.",
-      "pipelineValue": "Valor do pipeline",
-      "pipelineValueTooltip": "Soma dos valores de todos os negócios deste pipeline, excluindo os marcados como perdidos.",
+      "totalDeals": "Total de atendimentos",
+      "totalDealsTooltip": "Quantidade de atendimentos deste funil que não estão marcados como cancelados. Atendimentos concluídos continuam incluídos.",
+      "pipelineValue": "Valor do funil",
+      "pipelineValueTooltip": "Soma dos valores de todos os atendimentos deste funil, excluindo os marcados como cancelados.",
       "avgDealSize": "Ticket médio",
-      "avgDealSizeTooltip": "Valor do pipeline dividido pelo total de negócios — o valor médio de um único negócio não perdido.",
+      "avgDealSizeTooltip": "Valor do funil dividido pelo total de atendimentos — o valor médio de um único atendimento não cancelado.",
       "weightedValue": "Valor ponderado",
-      "weightedValueTooltip": "Receita esperada: o valor de cada negócio aberto × a probabilidade da sua etapa. Primeira etapa ≈ 10%, as etapas avançam até 90%, Ganho = 100%. Negócios perdidos são excluídos.",
-      "wonThisMonth": "Ganhos neste mês",
-      "wonThisMonthTooltip": "Negócios marcados como ganhos desde o primeiro dia do mês atual.",
-      "lostThisMonth": "Perdidos neste mês",
-      "lostThisMonthTooltip": "Negócios marcados como perdidos desde o primeiro dia do mês atual.",
+      "weightedValueTooltip": "Receita esperada: o valor de cada atendimento aberto × a probabilidade da sua etapa. Primeira etapa ≈ 10%, as etapas avançam até 90%, Concluído = 100%. Atendimentos cancelados são excluídos.",
+      "wonThisMonth": "Concluídos neste mês",
+      "wonThisMonthTooltip": "Atendimentos marcados como concluídos desde o primeiro dia do mês atual.",
+      "lostThisMonth": "Cancelados neste mês",
+      "lostThisMonthTooltip": "Atendimentos marcados como cancelados desde o primeiro dia do mês atual.",
       "howCalculated": "Como {label} é calculado"
     }
   },
   "Broadcasts": {
     "page": {
       "title": "Disparos",
-      "subtitle": "Envie mensagens em massa para seus contatos usando modelos aprovados.",
+      "subtitle": "Envie mensagens em massa para seus pacientes usando modelos aprovados.",
       "newBroadcast": "Novo disparo",
       "noBroadcastsYet": "Nenhum disparo ainda",
-      "createFirst": "Crie seu primeiro disparo para alcançar seus contatos em escala.",
+      "createFirst": "Crie seu primeiro disparo para alcançar seus pacientes em escala.",
       "table": {
         "name": "Nome",
         "template": "Modelo",
@@ -931,7 +931,7 @@
       "noRecipients": "Nenhum destinatário encontrado.",
       "noRecipientsFilter": "Nenhum destinatário corresponde a este filtro.",
       "table": {
-        "contact": "Contato",
+        "contact": "Paciente",
         "phone": "Telefone",
         "status": "Status",
         "sent": "Enviada",
@@ -963,7 +963,7 @@
     },
     "new": {
       "title": "Novo disparo",
-      "subtitle": "Crie e envie uma mensagem em massa para seus contatos.",
+      "subtitle": "Crie e envie uma mensagem em massa para seus pacientes.",
       "steps": {
         "template": "Modelo",
         "audience": "Público",
@@ -994,15 +994,15 @@
         "title": "Selecionar público",
         "subtitle": "Escolha quem receberá este disparo.",
         "method": {
-          "all": "Todos os contatos",
+          "all": "Todos os pacientes",
           "tags": "Filtrar por tags",
           "customField": "Campo personalizado",
           "csv": "Enviar CSV"
         },
-        "allDesc": "Enviar para todos os {count} contatos do seu banco de dados.",
-        "allDescLoading": "Enviar para todos os contatos do seu banco de dados.",
-        "tagDesc": "Enviar para contatos com tags específicas.",
-        "customFieldDesc": "Enviar para contatos que atendem a uma regra de campo personalizado.",
+        "allDesc": "Enviar para todos os {count} pacientes do seu banco de dados.",
+        "allDescLoading": "Enviar para todos os pacientes do seu banco de dados.",
+        "tagDesc": "Enviar para pacientes com tags específicas.",
+        "customFieldDesc": "Enviar para pacientes que atendem a uma regra de campo personalizado.",
         "csvDesc": "Envie um CSV com números de telefone (e nomes opcionais).",
         "selectTags": "Selecionar tags",
         "searchTags": "Buscar tags...",
@@ -1019,7 +1019,7 @@
         "valuePlaceholder": "Valor a comparar",
         "uploadCsv": "Enviar arquivo CSV",
         "csvFormatDesc": "Deve conter uma coluna 'phone' (formato E.164). A coluna 'name' é opcional.",
-        "csvContactsFound": "{count} contato(s) válido(s) encontrado(s) no CSV.",
+        "csvContactsFound": "{count} paciente(s) válido(s) encontrado(s) no CSV.",
         "csvInvalidPhones": "{count} linha(s) ignorada(s): os números de telefone devem começar com + e o código do país (ex.: +5511999990000).",
         "errorLoadTags": "Falha ao carregar as tags",
         "errorLoadFields": "Falha ao carregar os campos personalizados",
@@ -1032,7 +1032,7 @@
       },
       "personalize": {
         "title": "Personalizar variáveis",
-        "subtitle": "Associe as variáveis do modelo a campos do contato ou informe valores fixos.",
+        "subtitle": "Associe as variáveis do modelo a campos do paciente ou informe valores fixos.",
         "headerImage": "Imagem do cabeçalho",
         "headerImageDesc": "Este modelo exige uma imagem de cabeçalho.",
         "imageUrl": "URL da imagem",
@@ -1041,10 +1041,10 @@
         "varDesc": "Defina valores para {{name}}",
         "type": "Tipo",
         "typeStatic": "Valor fixo",
-        "typeContact": "Campo do contato",
+        "typeContact": "Campo do paciente",
         "typeCustom": "Campo personalizado",
         "staticValue": "Valor fixo",
-        "contactField": "Campo do contato",
+        "contactField": "Campo do paciente",
         "selectContactField": "Selecione o campo...",
         "customField": "Campo personalizado",
         "selectCustomField": "Selecione o campo personalizado...",
@@ -1074,7 +1074,7 @@
         "summary": "Resumo",
         "template": "Modelo:",
         "audience": "Público:",
-        "audienceAll": "Todos os contatos",
+        "audienceAll": "Todos os pacientes",
         "audienceTags": "Filtrado por tags",
         "audienceField": "Filtrado por campo personalizado",
         "audienceCsv": "Upload de CSV",
@@ -1095,15 +1095,15 @@
     "sending": {
       "notSignedIn": "Você não está conectado.",
       "notLinkedToAccount": "Seu perfil não está vinculado a uma conta.",
-      "lookupCsvContactsFailed": "Falha ao consultar os contatos do CSV: {error}",
-      "createCsvContactsFailed": "Falha ao criar os contatos do CSV: {error}",
-      "noContactsForAudience": "Nenhum contato encontrado para este público.",
+      "lookupCsvContactsFailed": "Falha ao consultar os pacientes do CSV: {error}",
+      "createCsvContactsFailed": "Falha ao criar os pacientes do CSV: {error}",
+      "noContactsForAudience": "Nenhum paciente encontrado para este público.",
       "createBroadcastFailed": "Falha ao criar o disparo: {error}",
       "unknownErrorLower": "erro desconhecido",
       "insertRecipientBatchFailed": "Falha ao inserir o lote de destinatários {batch}: {error}",
       "fetchRecipientsFailed": "Falha ao buscar os destinatários do disparo",
       "apiRequestFailed": "Falha na requisição à API de disparo",
-      "noPhoneOnContact": "O contato não tem número de telefone",
+      "noPhoneOnContact": "O paciente não tem número de telefone",
       "unknownError": "Erro desconhecido"
     }
   },
@@ -1151,7 +1151,7 @@
       "loadError": "Falha ao carregar os logs",
       "emptyTitle": "Nenhuma execução ainda",
       "emptyDesc": "Acione esta automação para ver as execuções aqui.",
-      "unknownContact": "Contato desconhecido",
+      "unknownContact": "Paciente desconhecido",
       "step": "{count} etapa",
       "stepPlural": "{count} etapas",
       "noSteps": "Nenhuma etapa registrada.",
@@ -1179,8 +1179,8 @@
         "add_tag": "Adicionar tag",
         "remove_tag": "Remover tag",
         "assign_conversation": "Atribuir conversa",
-        "update_contact_field": "Atualizar campo do contato",
-        "create_deal": "Criar negócio",
+        "update_contact_field": "Atualizar campo do paciente",
+        "create_deal": "Criar atendimento",
         "wait": "Aguardar",
         "condition": "Condição (Se/Senão)",
         "send_webhook": "Enviar webhook",
@@ -1192,8 +1192,8 @@
           "hint": "Qualquer mensagem recebida"
         },
         "first_inbound_message": {
-          "label": "Primeira mensagem do contato",
-          "hint": "Primeira vez que este contato envia uma mensagem (funciona também para contatos adicionados manualmente)"
+          "label": "Primeira mensagem do paciente",
+          "hint": "Primeira vez que este paciente envia uma mensagem (funciona também para pacientes adicionados manualmente)"
         },
         "keyword_match": {
           "label": "Palavra-chave",
@@ -1201,11 +1201,11 @@
         },
         "interactive_reply": {
           "label": "Resposta de botão / lista",
-          "hint": "O cliente toca em um botão ou item de lista cujo id corresponde — encadeie menus entre automações"
+          "hint": "O paciente toca em um botão ou item de lista cujo id corresponde — encadeie menus entre automações"
         },
         "new_contact_created": {
-          "label": "Novo contato criado",
-          "hint": "Quando um contato é criado automaticamente a partir de uma mensagem recebida"
+          "label": "Novo paciente criado",
+          "hint": "Quando um paciente é criado automaticamente a partir de uma mensagem recebida"
         },
         "conversation_assigned": {
           "label": "Conversa atribuída",
@@ -1213,7 +1213,7 @@
         },
         "tag_added": {
           "label": "Tag adicionada",
-          "hint": "Quando uma tag é adicionada a um contato"
+          "hint": "Quando uma tag é adicionada a um paciente"
         },
         "time_based": {
           "label": "Por horário",
@@ -1260,14 +1260,14 @@
         "unknown": "{id} (agente desconhecido)"
       },
       "pipelines": {
-        "pipelineLabel": "Pipeline",
-        "pipelineIdLabel": "ID do pipeline",
+        "pipelineLabel": "Funil",
+        "pipelineIdLabel": "ID do funil",
         "stageLabel": "Etapa",
         "stageIdLabel": "ID da etapa",
-        "selectPipeline": "Selecione um pipeline…",
+        "selectPipeline": "Selecione um funil…",
         "selectStage": "Selecione uma etapa…",
-        "selectPipelineFirst": "Selecione um pipeline primeiro…",
-        "unknownPipeline": "{id} (pipeline desconhecido)",
+        "selectPipelineFirst": "Selecione um funil primeiro…",
+        "unknownPipeline": "{id} (funil desconhecido)",
         "unknownStage": "{id} (etapa desconhecida)"
       },
       "templates": {
@@ -1313,7 +1313,7 @@
         "subjectLabel": "Critério",
         "subjects": {
           "tag_presence": "Presença de tag",
-          "contact_field": "Campo do contato",
+          "contact_field": "Campo do paciente",
           "message_content": "Conteúdo da mensagem",
           "time_of_day": "Hora do dia"
         },
@@ -1333,7 +1333,7 @@
         "matchWordHint": "Corresponde à palavra-chave apenas como palavra isolada. Por exemplo, \"oi\" não corresponde a \"coisa\". Ideal para palavras-chave curtas em idiomas com espaços; use Contém para idiomas escritos sem espaços.",
         "matchExact": "Exata",
         "waitForReply": "Aguardar resposta antes de continuar",
-        "waitForReplyHint": "Pausa aqui até o cliente tocar em um botão ou responder (até 24h). As etapas seguintes, incluindo Se/Senão no conteúdo da mensagem, usam essa resposta.",
+        "waitForReplyHint": "Pausa aqui até o paciente tocar em um botão ou responder (até 24h). As etapas seguintes, incluindo Se/Senão no conteúdo da mensagem, usam essa resposta.",
         "closeConversationHint": "Define o status da conversa como \"fechada\". Nenhuma configuração necessária."
       },
       "preview": {
@@ -1368,7 +1368,7 @@
       "deleteSuccess": "Fluxo excluído.",
       "deleteError": "Não foi possível excluir o fluxo.",
       "emptyTitle": "Nenhum fluxo ainda",
-      "emptyDesc": "Crie sua primeira conversa — um menu de boas-vindas, uma consulta de pedido ou um bot de perguntas frequentes. Os clientes tocam em botões; o bot os leva à resposta certa (ou ao agente certo).",
+      "emptyDesc": "Crie sua primeira conversa — um menu de boas-vindas, uma consulta de pedido ou um bot de perguntas frequentes. Os pacientes tocam em botões; o bot os leva à resposta certa (ou ao agente certo).",
       "createFirst": "Crie seu primeiro fluxo",
       "createTitle": "Criar um novo fluxo",
       "createDesc": "Comece a partir de um modelo ou do zero.",
@@ -1383,7 +1383,7 @@
       "delete": "Excluir",
       "triggerKeywordNone": "Acionado por palavra-chave (nenhuma definida)",
       "triggerKeyword": "Acionado por: {keywords}",
-      "triggerFirstInbound": "Acionado pela primeira mensagem recebida de um contato",
+      "triggerFirstInbound": "Acionado pela primeira mensagem recebida de um paciente",
       "triggerManual": "Acionamento manual",
       "cloneFailedStatus": "Falha ao clonar: {status}"
     },
@@ -1397,7 +1397,7 @@
       "description": "As 50 execuções mais recentes deste fluxo. Expanda uma linha para ver o log do motor etapa por etapa.",
       "emptyState": "Nenhuma execução ainda. Acione o fluxo a partir de um número pessoal de WhatsApp para vê-lo aparecer aqui.",
       "loadError": "Não foi possível carregar as execuções.",
-      "unknownContact": "Contato desconhecido",
+      "unknownContact": "Paciente desconhecido",
       "atNode": "em {node}",
       "started": "Iniciada {time}",
       "reprompts": "{count} repetições de pergunta",
@@ -1416,7 +1416,7 @@
       "triggerTitle": "Gatilho",
       "whenLabel": "Quando…",
       "triggerKeywordTitle": "Uma mensagem contém uma palavra-chave",
-      "triggerFirstInboundTitle": "Primeira mensagem recebida do cliente",
+      "triggerFirstInboundTitle": "Primeira mensagem recebida do paciente",
       "triggerManualTitle": "Somente manual (sem acionamento automático)",
       "keywordsLabel": "Palavras-chave (separadas por vírgula)",
       "keywordsPlaceholder": "suporte, ajuda, oi",
@@ -1430,7 +1430,7 @@
       "showAdvanced": "Mostrar avançado",
       "hideAdvanced": "Ocultar avançado",
       "nodeKeyLabel": "Chave do nó (identificador interno — mantenha estável para as análises)",
-      "replyIdsHint": "Os IDs de resposta de cada opção aparecem acima. O WhatsApp os devolve quando um cliente toca; normalmente você não precisa mexer neles.",
+      "replyIdsHint": "Os IDs de resposta de cada opção aparecem acima. O WhatsApp os devolve quando um paciente toca; normalmente você não precisa mexer neles.",
       "badgeEntry": "Entrada",
       "noNodesYet": "Nenhum nó ainda.",
       "deleteNode": "Excluir nó",
@@ -1441,8 +1441,8 @@
       "editorView": "Visualização do editor",
       "form": {
         "advancesTo": "Avança para",
-        "textToCustomer": "Texto enviado ao cliente",
-        "promptToCustomer": "Pergunta enviada ao cliente",
+        "textToCustomer": "Texto enviado ao paciente",
+        "promptToCustomer": "Pergunta enviada ao paciente",
         "varKeyLabel": "Chave da variável (armazenada em flow_runs.vars; letras, números e sublinhado)",
         "varKeyPlaceholder": "ex.: name, email, company",
         "varKeyHelp": "Use a variável nas perguntas seguintes e nas notas de transferência com",
@@ -1463,8 +1463,8 @@
         "addSection": "Adicionar seção",
         "ifLabel": "Se",
         "capturedVariable": "Variável capturada",
-        "contactHasTag": "Contato tem a tag",
-        "contactField": "Campo do contato",
+        "contactHasTag": "Paciente tem a tag",
+        "contactField": "Campo do paciente",
         "varName": "nome da variável",
         "tagLabel": "Tag",
         "fieldLabel": "Campo",
@@ -1492,7 +1492,7 @@
         "uploading": "Enviando…",
         "clickToUpload": "Clique para enviar (máx. 16 MB)",
         "captionLabel": "Legenda (opcional, exibida abaixo da mídia)",
-        "filenameLabel": "Nome do arquivo exibido ao cliente (somente documentos)",
+        "filenameLabel": "Nome do arquivo exibido ao paciente (somente documentos)",
         "filenamePlaceholder": "fatura.pdf",
         "advanceAfterSending": "Após enviar, avançar para",
         "pickNextNode": "Escolha o próximo nó…",
@@ -1524,7 +1524,7 @@
         },
         "send_list": {
           "label": "Enviar lista",
-          "blurb": "Envia uma lista de opções para o cliente selecionar"
+          "blurb": "Envia uma lista de opções para o paciente selecionar"
         },
         "send_media": {
           "label": "Enviar mídia",
@@ -1539,8 +1539,8 @@
           "blurb": "Ramifica com base em uma regra"
         },
         "set_tag": {
-          "label": "Marcar contato",
-          "blurb": "Adiciona ou remove uma tag do contato"
+          "label": "Marcar paciente",
+          "blurb": "Adiciona ou remove uma tag do paciente"
         },
         "handoff": {
           "label": "Transferir para agente",
@@ -1602,7 +1602,7 @@
       "activate": "Ativar",
       "fixIssues": "Corrija os problemas abaixo antes de ativar",
       "save": "Salvar",
-      "descriptionPlaceholder": "Adicione uma breve descrição (interna — os clientes não a veem)",
+      "descriptionPlaceholder": "Adicione uma breve descrição (interna — os pacientes não a veem)",
       "descriptionLabel": "Descrição do fluxo"
     }
   },
@@ -1698,11 +1698,11 @@
     },
     "tagsAndFields": {
       "title": "Campos e tags",
-      "description": "Duas formas de organizar contatos: tags coloridas para agrupar rapidamente e campos personalizados para dados estruturados.",
+      "description": "Duas formas de organizar pacientes: tags coloridas para agrupar rapidamente e campos personalizados para dados estruturados.",
       "tagsTitle": "Tags",
-      "tagsDesc": "Rótulos coloridos para agrupar e filtrar contatos.",
+      "tagsDesc": "Rótulos coloridos para agrupar e filtrar pacientes.",
       "fieldsTitle": "Campos personalizados",
-      "fieldsDesc": "Campos extras para os contatos (ex.: CEP, origem do lead). Eles aparecem em todos os contatos e na ação de automação “Atualizar campo do contato”.",
+      "fieldsDesc": "Campos extras para os pacientes (ex.: CEP, convênio). Eles aparecem em todos os pacientes e na ação de automação “Atualizar campo do paciente”.",
       "adminRole": "Administrador",
       "failedToLoadTags": "Falha ao carregar as tags",
       "nameRequired": "O nome da tag é obrigatório",
@@ -1717,7 +1717,7 @@
       "useColor": "Usar {color}",
       "addTag": "Adicionar tag",
       "deleteTag": "Excluir tag",
-      "deleteConfirm": "Excluir a tag \"{name}\"? Isso a remove de todos os contatos e não pode ser desfeito.",
+      "deleteConfirm": "Excluir a tag \"{name}\"? Isso a remove de todos os pacientes e não pode ser desfeito.",
       "cancel": "Cancelar",
       "deleting": "Excluindo...",
       "colors": {
@@ -1899,7 +1899,7 @@
       "mediaTitle": "Armazenamento de anexos",
       "mediaDesc": "A Meta exclui as mídias recebidas cerca de 30 dias após a chegada. Os anexos podem ser copiados para o seu próprio armazenamento para continuarem visíveis.",
       "mirrorInbound": "Manter anexos recebidos",
-      "mirrorInboundDesc": "Salva uma cópia de cada foto, vídeo, mensagem de voz e documento enviado pelos clientes. Usa seu armazenamento do Supabase; arquivos acima de 16 MB são ignorados.",
+      "mirrorInboundDesc": "Salva uma cópia de cada foto, vídeo, mensagem de voz e documento enviado pelos pacientes. Usa seu armazenamento do Supabase; arquivos acima de 16 MB são ignorados.",
       "mirrorInboundOffWarning": "Novos anexos deixarão de ser copiados e ficarão indisponíveis cerca de 30 dias após a chegada.",
       "mirrorInboundSaveFailed": "Não foi possível atualizar a configuração de anexos.",
       "loadFailed": "Falha ao carregar a configuração do WhatsApp",
@@ -1943,7 +1943,7 @@
       "step3_1": "Acesse WhatsApp > Configuração da API",
       "step3_2": "Copie seu <strong class=\"text-foreground\">Phone Number ID</strong>",
       "step3_3": "Copie seu <strong class=\"text-foreground\">ID da conta do WhatsApp Business</strong>",
-      "step3_4": "Gere um <strong class=\"text-foreground\">Token de acesso permanente</strong> em Configurações do negócio > Usuários do sistema",
+      "step3_4": "Gere um <strong class=\"text-foreground\">Token de acesso permanente</strong> em Configurações do atendimento > Usuários do sistema",
       "step4": "Configure os webhooks",
       "step4_1": "Acesse WhatsApp > Configuração",
       "step4_2": "Clique em \"Editar\" na seção Webhook",
@@ -1971,7 +1971,7 @@
       "templates": "Modelos",
       "quick-replies": "Respostas rápidas",
       "fields": "Campos e tags",
-      "deals": "Negócios e moeda",
+      "deals": "Atendimentos e moeda",
       "inbox": "Caixa de entrada",
       "members": "Membros da equipe",
       "api": "Chaves de API"
@@ -2077,8 +2077,8 @@
     },
     "browserNotifications": {
       "title": "Notificações do navegador",
-      "description": "Receba um alerta na área de trabalho para cada nova mensagem de cliente, mesmo quando estiver em outra página. Salvo neste dispositivo.",
-      "toggleLabel": "Avisar sobre novas mensagens de clientes",
+      "description": "Receba um alerta na área de trabalho para cada nova mensagem de paciente, mesmo quando estiver em outra página. Salvo neste dispositivo.",
+      "toggleLabel": "Avisar sobre novas mensagens de pacientes",
       "toggleDesc": "Funciona apenas enquanto o app estiver aberto em uma aba do navegador.",
       "statusGranted": "Permitido pelo seu navegador.",
       "statusDefault": "Ao ativar, seu navegador pedirá permissão.",
@@ -2087,7 +2087,7 @@
       "unsupported": "Este navegador não oferece suporte a notificações na área de trabalho.",
       "sendTest": "Enviar notificação de teste",
       "testTitle": "Notificação de teste",
-      "testBody": "As notificações estão funcionando. Novas mensagens de clientes aparecerão assim.",
+      "testBody": "As notificações estão funcionando. Novas mensagens de pacientes aparecerão assim.",
       "permissionDeniedToast": "Seu navegador bloqueou as notificações",
       "labels": {
         "fallbackTitle": "Nova mensagem",
@@ -2138,10 +2138,10 @@
       "networkError": "Não foi possível conectar ao servidor"
     },
     "deals": {
-      "title": "Negócios e moeda",
-      "description": "A moeda usada em novos negócios e nos totais do pipeline e do painel.",
+      "title": "Atendimentos e moeda",
+      "description": "A moeda usada em novos atendimentos e nos totais do funil e do painel.",
       "defaultCurrency": "Moeda padrão",
-      "defaultCurrencyDesc": "Novos negócios usam esta moeda por padrão, e os totais do pipeline e do painel são exibidos nela. Negócios existentes mantêm a moeda com que foram salvos.",
+      "defaultCurrencyDesc": "Novos atendimentos usam esta moeda por padrão, e os totais do funil e do painel são exibidos nela. Atendimentos existentes mantêm a moeda com que foram salvos.",
       "currencyLabel": "Moeda",
       "adminOnlyHint": "Somente administradores da conta podem alterar a moeda padrão.",
       "save": "Salvar",
@@ -2183,8 +2183,8 @@
       "embeddingsHint": "Uma chave da OpenAI usada apenas para gerar embeddings da sua base de conhecimento (text-embedding-3-small){sameKeyText}. Deixe em branco para usar busca por palavras-chave. Apague-a para desativar a busca semântica.",
       "sameKeyText": " — pode ser a mesma chave acima",
       "behaviour": "Comportamento",
-      "behaviourDesc": "Conte ao assistente sobre o seu negócio — produtos, tom, o que ele pode e não pode prometer. Este contexto alimenta tanto os rascunhos quanto as respostas automáticas.",
-      "businessContext": "Contexto do negócio e instruções",
+      "behaviourDesc": "Conte ao assistente sobre o seu atendimento — produtos, tom, o que ele pode e não pode prometer. Este contexto alimenta tanto os rascunhos quanto as respostas automáticas.",
+      "businessContext": "Contexto do atendimento e instruções",
       "promptPlaceholder": "ex.: Somos a Acme, uma loja de equipamentos para café. Seja cordial e conciso. Nunca informe preços ou prazos de entrega — encaminhe para um humano nesses casos.",
       "enableAssistant": "Ativar assistente de IA",
       "enableAssistantDesc": "Controle geral. Ativa o botão “Redigir uma resposta com IA” na caixa de entrada.",
@@ -2269,7 +2269,7 @@
     "titleJoin": "Criar conta e entrar na equipe",
     "title": "Criar conta",
     "descJoin": "Confirme seu e-mail e depois aceite o convite para entrar na sua equipe.",
-    "desc": "Comece a usar o Modelo de CRM para WhatsApp",
+    "desc": "Comece a usar o CRM da Clínica",
     "fullNameLabel": "Nome completo",
     "fullNamePlaceholder": "João Silva",
     "emailLabel": "E-mail",
@@ -2353,7 +2353,7 @@
     "assignedTitle": "Nova conversa atribuída",
     "assignedBody": "{actor} atribuiu a você uma conversa com {contact}",
     "unknownActor": "Alguém",
-    "unknownContact": "um contato",
+    "unknownContact": "um paciente",
     "title": "Notificações",
     "description": "As conversas que outros colegas atribuem a você aparecem aqui.",
     "markAllRead": "Marcar todas como lidas",
@@ -2366,20 +2366,20 @@
   },
   "Agents": {
     "title": "Agentes de IA",
-    "description": "Seu agente de IA com chave própria — configure-o e experimente na Área de testes antes que ele responda aos clientes na caixa de entrada.",
+    "description": "Seu agente de IA com chave própria — configure-o e experimente na Área de testes antes que ele responda aos pacientes na caixa de entrada.",
     "tabPlayground": "Área de testes",
     "tabSetup": "Configuração",
     "tabUsage": "Uso",
     "playground": {
       "title": "Área de testes",
-      "subtitle": "— teste respostas como se você fosse um cliente",
+      "subtitle": "— teste respostas como se você fosse um paciente",
       "reset": "Reiniciar",
       "emptyTitle": "Envie uma mensagem para ver como seu agente responderia.",
       "emptyDesc": "Ele usa sua base de conhecimento e se comporta exatamente como o bot de resposta automática — inclusive na transferência.",
       "goToSetup": "Ainda não configurou? Vá para Configuração",
       "handoff": "Aqui a conversa seria transferida para um atendente",
       "thinking": "Pensando…",
-      "placeholder": "Digite uma mensagem de cliente…",
+      "placeholder": "Digite uma mensagem de paciente…",
       "notConfigured": "Nenhum agente configurado ainda — conclua a Configuração primeiro.",
       "noReply": "Não foi possível obter uma resposta.",
       "unreachable": "Não foi possível conectar ao agente."
@@ -2406,7 +2406,7 @@
     "replyButtons": "Botões de resposta",
     "list": "Lista",
     "body": "Corpo",
-    "bodyPlaceholder": "O que o cliente lê acima das opções",
+    "bodyPlaceholder": "O que o paciente lê acima das opções",
     "header": "Cabeçalho (opcional)",
     "footer": "Rodapé (opcional)",
     "showIds": "Mostrar IDs de resposta (avançado)",
@@ -2438,11 +2438,11 @@
     "reasons": {
       "createAutomations": "criar automações",
       "createBroadcasts": "criar disparos",
-      "addOrImportContacts": "adicionar ou importar contatos",
-      "deleteContacts": "excluir contatos",
+      "addOrImportContacts": "adicionar ou importar pacientes",
+      "deleteContacts": "excluir pacientes",
       "createFlows": "criar fluxos",
-      "createPipelines": "criar pipelines",
-      "createDeals": "criar negócios",
+      "createPipelines": "criar funis",
+      "createDeals": "criar atendimentos",
       "sendMessages": "enviar mensagens"
     }
   },
@@ -2458,10 +2458,10 @@
   },
   "Handoff": {
     "summary": "🤖 O agente de IA transferiu a conversa {count, plural, =0 {sem responder} =1 {após # resposta} other {após # respostas}}.",
-    "lastMessage": " Última mensagem do cliente: “{message}”"
+    "lastMessage": " Última mensagem do paciente: “{message}”"
   },
   "Metadata": {
-    "description": "Modelo de CRM para WhatsApp que você pode hospedar por conta própria."
+    "description": "CRM da Clínica que você pode hospedar por conta própria."
   },
   "Currency": {
     "USD": "Dólar americano",
@@ -2493,7 +2493,7 @@
   "StarterAutomations": {
     "welcome_message": {
       "name": "Mensagem de boas-vindas",
-      "description": "Responda automaticamente a novos contatos com uma saudação.",
+      "description": "Responda automaticamente a novos pacientes com uma saudação.",
       "text": "Olá! 👋 Obrigado por entrar em contato. Responderemos em breve."
     },
     "out_of_office": {
@@ -2502,32 +2502,32 @@
       "text": "Obrigado pela sua mensagem! Nosso horário de atendimento é das 9h às 18h. Estamos fora do expediente e responderemos assim que o atendimento for retomado."
     },
     "lead_qualifier": {
-      "name": "Qualificador de leads",
-      "description": "Faça perguntas de qualificação para filtrar leads recebidos.",
+      "name": "Qualificador de novos pacientes",
+      "description": "Faça perguntas de qualificação para filtrar novos pacientes recebidos.",
       "keywords": "preço,orçamento,comprar",
       "text": "Ótimo — será um prazer ajudar com os preços! Uma pergunta rápida: quantas licenças, aproximadamente, você precisa?"
     },
     "follow_up_reminder": {
       "name": "Lembrete de acompanhamento",
-      "description": "Envie um lembrete se o contato não responder em 24 horas.",
+      "description": "Envie um lembrete se o paciente não responder em 24 horas.",
       "text": "Passando para saber — ficou com mais alguma dúvida? Estamos à disposição!"
     }
   },
   "StarterFlows": {
     "welcome_menu": {
       "name": "Menu de boas-vindas",
-      "description": "Cumprimente clientes que digitam uma palavra-chave e encaminhe-os ao agente certo conforme sejam novos ou já clientes.",
+      "description": "Cumprimente pacientes que digitam uma palavra-chave e encaminhe-os ao agente certo conforme sejam novos ou já pacientes.",
       "keywords": "suporte,ajuda,oi",
-      "text": "Olá! 👋 Bem-vindo ao suporte. Você já é cliente ou é novo por aqui?",
+      "text": "Olá! 👋 Bem-vindo à clínica. Você já é paciente ou é a sua primeira vez aqui?",
       "footer": "Toque em um botão abaixo para continuar.",
-      "existingButton": "Já sou cliente",
-      "newButton": "Sou novo cliente",
-      "existingNote": "Cliente existente precisa de ajuda — verifique o histórico da conta antes de responder.",
-      "newNote": "Novo cliente — envie os preços e o link de primeiros passos."
+      "existingButton": "Já sou paciente",
+      "newButton": "Sou novo paciente",
+      "existingNote": "Paciente existente precisa de ajuda — verifique o histórico da conta antes de responder.",
+      "newNote": "Novo paciente — envie os preços e o link de primeiros passos."
     },
     "faq_bot": {
       "name": "Bot de perguntas frequentes",
-      "description": "Responda perguntas comuns automaticamente. O cliente escolhe um tópico em uma lista; o bot responde e encerra.",
+      "description": "Responda perguntas comuns automaticamente. O paciente escolhe um tópico em uma lista; o bot responde e encerra.",
       "keywords": "faq,dúvida,info",
       "text": "Como posso ajudar?",
       "buttonLabel": "Ver tópicos",
@@ -2540,16 +2540,16 @@
       "hoursAnswer": "Atendemos de segunda a sexta, das 9h às 18h (horário local). Aos fins de semana, o suporte é limitado a casos urgentes.",
       "pricingAnswer": "Nossos preços começam em US$ 9/mês. Acesse https://example.com/pricing para ver todos os detalhes.",
       "refundsAnswer": "Reembolsos são aceitos em até 30 dias após a compra. Responda com o número do seu pedido e nós o processaremos.",
-      "humanNote": "O cliente pediu para falar com um atendente pelo bot de perguntas frequentes."
+      "humanNote": "O paciente pediu para falar com um atendente pelo bot de perguntas frequentes."
     },
     "lead_capture": {
-      "name": "Captura de leads",
-      "description": "Cumprimente quem entra em contato pela primeira vez, colete nome + e-mail + empresa e transfira para vendas com as respostas na nota.",
+      "name": "Captura de novos pacientes",
+      "description": "Cumprimente quem entra em contato pela primeira vez, colete nome + e-mail + empresa e transfira para a recepção com as respostas na nota.",
       "intro": "Bem-vindo! 👋 Vou fazer algumas perguntas rápidas para direcionar você à pessoa certa.",
       "askName": "Qual é o seu nome?",
       "askEmail": "Obrigado, {name}! Qual é o seu e-mail profissional?",
       "askCompany": "Quase lá — qual é o nome da sua empresa?",
-      "handoffNote": "Novo lead — nome={name}, e-mail={email}, empresa={company}."
+      "handoffNote": "Novo paciente — nome={name}, e-mail={email}, empresa={company}."
     }
   },
   "LibErrors": {
@@ -2579,12 +2579,12 @@
       "embeddingsMissingVector": "A resposta de embeddings está sem um vetor."
     },
     "tags": {
-      "verifyFailed": "Não foi possível verificar a propriedade do contato e da tag",
-      "contactNotFound": "Contato não encontrado",
+      "verifyFailed": "Não foi possível verificar a propriedade do paciente e da tag",
+      "contactNotFound": "Paciente não encontrado",
       "tagNotFound": "Tag não encontrada",
-      "addFailed": "Falha ao adicionar tag ao contato: {message}",
-      "removeFailed": "Falha ao remover tag do contato: {message}",
-      "invalidContactId": "O ID do contato deve ser um UUID",
+      "addFailed": "Falha ao adicionar tag ao paciente: {message}",
+      "removeFailed": "Falha ao remover tag do paciente: {message}",
+      "invalidContactId": "O ID do paciente deve ser um UUID",
       "invalidTagId": "O ID da tag deve ser um UUID"
     },
     "auth": {
@@ -2603,8 +2603,8 @@
     },
     "rateLimitExceeded": "Limite de requisições excedido",
     "send": {
-      "contactNotFound": "contato não encontrado nesta conta",
-      "noWhatsAppAddress": "o contato não tem um endereço de WhatsApp utilizável (telefone: {phone})",
+      "contactNotFound": "paciente não encontrado nesta conta",
+      "noWhatsAppAddress": "o paciente não tem um endereço de WhatsApp utilizável (telefone: {phone})",
       "none": "nenhum",
       "notConfigured": "WhatsApp não configurado para esta conta",
       "dbInsertFailed": "enviado à Meta, mas a gravação no banco de dados falhou: {message}",
@@ -2612,11 +2612,11 @@
       "conversationNotFound": "conversa não encontrada nesta conta"
     },
     "engine": {
-      "needsContact": "{step} precisa de um contato",
+      "needsContact": "{step} precisa de um paciente",
       "emptyText": "send_message está com o texto vazio",
       "needsTemplateName": "send_template precisa de template_name",
-      "needsContactAndTag": "{step} precisa de contato + tag_id",
-      "needsPipelineStage": "create_deal precisa de pipeline + etapa",
+      "needsContactAndTag": "{step} precisa de paciente + tag_id",
+      "needsPipelineStage": "create_deal precisa de funil + etapa",
       "needsUrl": "send_webhook precisa de URL",
       "pausedWhileWaitingForReply": "automação pausada enquanto aguardava resposta",
       "noReplyWithin24h": "sem resposta em 24h",
@@ -2628,8 +2628,8 @@
       "webhookStatus": "o webhook retornou {status}",
       "conversationNotInAccount": "a conversa não pertence a esta conta",
       "noContactForConversation": "não foi possível identificar a conversa: sem contato",
-      "noConversation": "não é possível enviar: o contato não tem uma conversa existente",
-      "tagAddedNoConversation": "a automação tag_added não pode enviar: o contato não tem uma conversa existente"
+      "noConversation": "não é possível enviar: o paciente não tem uma conversa existente",
+      "tagAddedNoConversation": "a automação tag_added não pode enviar: o paciente não tem uma conversa existente"
     }
   },
   "Validation": {
@@ -2640,8 +2640,8 @@
       "entryMissing": "O nó de entrada \"{id}\" não existe.",
       "duplicateNodeKey": "node_key duplicado: \"{key}\".",
       "unreachable": "O nó \"{key}\" não pode ser alcançado a partir do nó de entrada.",
-      "autoAdvanceCycle": "Os nós {keys} voltam uns para os outros sem esperar pelo cliente, então o fluxo continuaria enviando mensagens. Adicione uma etapa de botões, lista ou pergunta ao loop, ou interrompa-o.",
-      "autoAdvanceChainTooLong": "O nó \"{key}\" inicia {count} etapas seguidas que rodam sem esperar pelo cliente. Um fluxo pode executar no máximo {max} etapas assim antes de esperar; adicione uma etapa de botões, lista ou pergunta para dividir a sequência.",
+      "autoAdvanceCycle": "Os nós {keys} voltam uns para os outros sem esperar pelo paciente, então o fluxo continuaria enviando mensagens. Adicione uma etapa de botões, lista ou pergunta ao loop, ou interrompa-o.",
+      "autoAdvanceChainTooLong": "O nó \"{key}\" inicia {count} etapas seguidas que rodam sem esperar pelo paciente. Um fluxo pode executar no máximo {max} etapas assim antes de esperar; adicione uma etapa de botões, lista ou pergunta para dividir a sequência.",
       "keywordsRequired": "Gatilhos por palavra-chave precisam de pelo menos uma palavra-chave.",
       "blankKeywords": "{count, plural, =1 {# palavra-chave está em branco e não corresponderá a nada.} other {# palavras-chave estão em branco e não corresponderão a nada.}}",
       "startNeedsNext": "O nó Início precisa apontar para um próximo nó.",
@@ -2674,7 +2674,7 @@
       "rowDescriptionTooLong": "A descrição da linha {n} excede {max} caracteres.",
       "rowNeedsNext": "A linha {n} precisa de um próximo nó.",
       "rowMissingNext": "A linha {n} aponta para um nó inexistente: \"{key}\".",
-      "collectNeedsPrompt": "O nó Coletar resposta precisa de uma pergunta para enviar ao cliente.",
+      "collectNeedsPrompt": "O nó Coletar resposta precisa de uma pergunta para enviar ao paciente.",
       "collectNeedsVarKey": "O nó Coletar resposta precisa de uma var_key para guardar a resposta.",
       "invalidVarKey": "A var_key \"{key}\" deve conter apenas letras, números e sublinhado, e começar com uma letra ou sublinhado.",
       "collectNeedsNext": "O nó Coletar resposta precisa apontar para um próximo nó.",
@@ -2685,10 +2685,10 @@
       "operatorNeedsValue": "O operador \"{operator}\" normalmente espera um valor de comparação — um valor vazio só corresponderá a campos ou variáveis vazios.",
       "conditionNeedsBranch": "A condição precisa de um nó para o ramo \"{branch}\".",
       "conditionMissingBranch": "O ramo \"{branch}\" da condição aponta para um nó inexistente: \"{key}\".",
-      "setTagNeedsMode": "O nó Marcar contato precisa de um modo (adicionar ou remover).",
-      "setTagNeedsTag": "O nó Marcar contato precisa de uma tag para aplicar.",
-      "setTagNeedsNext": "O nó Marcar contato precisa apontar para um próximo nó.",
-      "setTagMissingNext": "O nó Marcar contato aponta para um nó inexistente: \"{key}\".",
+      "setTagNeedsMode": "O nó Marcar paciente precisa de um modo (adicionar ou remover).",
+      "setTagNeedsTag": "O nó Marcar paciente precisa de uma tag para aplicar.",
+      "setTagNeedsNext": "O nó Marcar paciente precisa apontar para um próximo nó.",
+      "setTagMissingNext": "O nó Marcar paciente aponta para um nó inexistente: \"{key}\".",
       "unknownNodeType": "Tipo de nó desconhecido: \"{type}\"."
     },
     "automations": {
@@ -2699,7 +2699,7 @@
       "agentRequired": "o agente é obrigatório quando o modo é \"specific\"",
       "fieldNameRequired": "o nome do campo é obrigatório",
       "fieldValueRequired": "o valor do campo é obrigatório",
-      "pipelineRequired": "o pipeline é obrigatório",
+      "pipelineRequired": "o funil é obrigatório",
       "stageRequired": "a etapa é obrigatória",
       "titleRequired": "o título é obrigatório",
       "waitAmountInvalid": "o tempo de espera deve ser maior que 0",
@@ -2946,7 +2946,7 @@
       "idEmojiRequired": "message_id e emoji são obrigatórios",
       "messageNotFound": "Mensagem não encontrada",
       "notSent": "Não é possível reagir a uma mensagem que não foi enviada ao WhatsApp",
-      "contactNoPhone": "O contato não tem número de telefone nem ID de usuário do WhatsApp",
+      "contactNoPhone": "O paciente não tem número de telefone nem ID de usuário do WhatsApp",
       "unknownMetaError": "Erro desconhecido da API da Meta",
       "metaError": "Erro da API da Meta: {message}",
       "dbDeleteFailed": "Reação enviada à Meta, mas falhou ao removê-la do banco de dados",
@@ -2954,8 +2954,8 @@
     },
     "send": {
       "idsRequired": "É necessário informar conversation_id ou contact_id, além de message_type",
-      "contactNotFound": "Contato não encontrado",
-      "openConversationFailed": "Falha ao abrir uma conversa com este contato"
+      "contactNotFound": "Paciente não encontrado",
+      "openConversationFailed": "Falha ao abrir uma conversa com este paciente"
     },
     "templates": {
       "invalidId": "ID de modelo inválido.",
