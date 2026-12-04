@@ -953,7 +953,7 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
         pipeline_id: cfg.pipeline_id,
         stage_id: cfg.stage_id,
         contact_id: args.contactId,
-        title: interpolate(cfg.title, args),
+        title: interpolate(await fillContactVars(db, cfg.title, args), args),
         value: cfg.value ?? 0,
         currency: acct?.default_currency ?? 'USD',
         status: 'open',
@@ -1167,6 +1167,34 @@ async function evaluateCondition(cfg: ConditionStepConfig, args: ExecuteArgs): P
 function waitMs(cfg: WaitStepConfig): number {
   const unitMs = cfg.unit === 'days' ? 86_400_000 : cfg.unit === 'hours' ? 3_600_000 : 60_000
   return Math.max(1_000, cfg.amount * unitMs)
+}
+
+/**
+ * Resolve `{{ contact.name }}` / `{{ contact.phone }}` against the run's
+ * contact. Done before `interpolate` (which blanks unknown namespaces)
+ * and only when the template actually uses them, so runs without those
+ * variables pay no extra query. Name falls back to the phone number.
+ */
+async function fillContactVars(
+  db: ReturnType<typeof supabaseAdmin>,
+  s: string,
+  args: ExecuteArgs,
+): Promise<string> {
+  const re = /{{s*contact.(name|phone)s*}}/g
+  if (!s || !re.test(s)) return s
+  let name = ''
+  let phone = ''
+  if (args.contactId) {
+    const { data } = await db
+      .from('contacts')
+      .select('name, phone')
+      .eq('id', args.contactId)
+      .eq('account_id', args.automation.account_id)
+      .maybeSingle()
+    phone = String(data?.phone ?? '')
+    name = String(data?.name ?? '') || phone
+  }
+  return s.replace(re, (_, prop) => (prop === 'name' ? name : phone))
 }
 
 function interpolate(s: string, args: ExecuteArgs): string {

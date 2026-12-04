@@ -1,0 +1,362 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  brazilHolidays,
+  isTime,
+  settingsToRow,
+  toMinutes,
+  type AgendaSettings,
+  type DayHours,
+} from "@/lib/agenda/slots";
+
+const WEEKDAY_NAMES = [
+  "Domingo",
+  "Segunda",
+  "Terça",
+  "Quarta",
+  "Quinta",
+  "Sexta",
+  "Sábado",
+];
+// Monday first — the working week reads top to bottom.
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const SLOT_OPTIONS = [20, 30, 40, 45, 50, 60, 90, 120];
+
+const selectClass =
+  "h-8 rounded-lg border border-border bg-muted px-2 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50";
+const timeClass = "h-8 w-[6.5rem] px-2 text-sm";
+
+interface ScheduleDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  settings: AgendaSettings;
+  /** Year shown on the calendar — the holiday shortcut targets it. */
+  year: number;
+  onSaved: () => void;
+}
+
+export function ScheduleDialog({
+  open,
+  onOpenChange,
+  settings,
+  year,
+  onSaved,
+}: ScheduleDialogProps) {
+  const supabase = createClient();
+  const { accountId } = useAuth();
+  const [draft, setDraft] = useState<AgendaSettings>(settings);
+  const [locationsText, setLocationsText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [blocking, setBlocking] = useState(false);
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!open) return;
+    setDraft(settings);
+    setLocationsText(settings.locations.join(", "));
+  }, [open, settings]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  function setDay(weekday: number, patch: Partial<DayHours>) {
+    setDraft((d) => ({
+      ...d,
+      weekly: {
+        ...d.weekly,
+        [String(weekday)]: { ...d.weekly[String(weekday)], ...patch },
+      },
+    }));
+  }
+
+  const locations = locationsText
+    .split(",")
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  async function save() {
+    if (!accountId) return;
+    for (const wd of WEEKDAY_ORDER) {
+      const h = draft.weekly[String(wd)];
+      if (!h.enabled) continue;
+      if (!isTime(h.start) || !isTime(h.end) || toMinutes(h.end) <= toMinutes(h.start)) {
+        toast.error(`${WEEKDAY_NAMES[wd]}: o fim precisa ser depois do início.`);
+        return;
+      }
+      const hasBreak = h.breakStart || h.breakEnd;
+      if (
+        hasBreak &&
+        (!isTime(h.breakStart) ||
+          !isTime(h.breakEnd) ||
+          toMinutes(h.breakEnd) <= toMinutes(h.breakStart))
+      ) {
+        toast.error(`${WEEKDAY_NAMES[wd]}: confira o horário do intervalo.`);
+        return;
+      }
+    }
+    if (locations.length === 0) {
+      toast.error("Informe pelo menos um tipo de atendimento.");
+      return;
+    }
+    // A weekday pinned to a location that was just removed falls back to "any".
+    const weekly = Object.fromEntries(
+      Object.entries(draft.weekly).map(([k, h]) => [
+        k,
+        { ...h, location: locations.includes(h.location) ? h.location : "" },
+      ]),
+    );
+    setSaving(true);
+    const { error } = await supabase
+      .from("agenda_settings")
+      .upsert(
+        { account_id: accountId, ...settingsToRow({ ...draft, weekly, locations }) },
+        { onConflict: "account_id" },
+      );
+    setSaving(false);
+    if (error) {
+      toast.error(`Não foi possível salvar: ${error.message}`);
+      return;
+    }
+    toast.success("Horários de atendimento salvos.");
+    onOpenChange(false);
+    onSaved();
+  }
+
+  async function blockHolidays() {
+    if (!accountId) return;
+    const holidays = brazilHolidays(year);
+    setBlocking(true);
+    // ignoreDuplicates: a day someone already blocked or opened by hand
+    // keeps its own setting.
+    const { error } = await supabase.from("agenda_day_overrides").upsert(
+      holidays.map((h) => ({
+        account_id: accountId,
+        day: h.day,
+        is_open: false,
+        reason: h.name,
+      })),
+      { onConflict: "account_id,day", ignoreDuplicates: true },
+    );
+    setBlocking(false);
+    if (error) {
+      toast.error(`Não foi possível bloquear os feriados: ${error.message}`);
+      return;
+    }
+    toast.success(`Feriados nacionais de ${year} bloqueados (${holidays.length} dias).`);
+    onSaved();
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Horários de atendimento</DialogTitle>
+        </DialogHeader>
+
+        <div className="grid gap-6">
+          <section className="grid gap-2">
+            <div className="hidden grid-cols-[7.5rem_1fr_1fr_9rem] items-center gap-3 text-xs text-muted-foreground sm:grid">
+              <span>Dia</span>
+              <span>Atende das / até</span>
+              <span>Intervalo (opcional)</span>
+              <span>Local fixo no dia</span>
+            </div>
+            {WEEKDAY_ORDER.map((wd) => {
+              const h = draft.weekly[String(wd)];
+              return (
+                <div
+                  key={wd}
+                  className="grid grid-cols-1 items-center gap-3 border-t border-border pt-2 sm:grid-cols-[7.5rem_1fr_1fr_9rem]"
+                >
+                  <label className="flex items-center gap-2 text-sm text-foreground">
+                    <Switch
+                      checked={h.enabled}
+                      onCheckedChange={(v) => setDay(wd, { enabled: Boolean(v) })}
+                    />
+                    {WEEKDAY_NAMES[wd]}
+                  </label>
+                  {h.enabled ? (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          aria-label={`${WEEKDAY_NAMES[wd]}: início`}
+                          value={h.start}
+                          onChange={(e) => setDay(wd, { start: e.target.value })}
+                          className={timeClass}
+                        />
+                        <span className="text-xs text-muted-foreground">até</span>
+                        <Input
+                          type="time"
+                          aria-label={`${WEEKDAY_NAMES[wd]}: fim`}
+                          value={h.end}
+                          onChange={(e) => setDay(wd, { end: e.target.value })}
+                          className={timeClass}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          aria-label={`${WEEKDAY_NAMES[wd]}: início do intervalo`}
+                          value={h.breakStart}
+                          onChange={(e) => setDay(wd, { breakStart: e.target.value })}
+                          className={timeClass}
+                        />
+                        <span className="text-xs text-muted-foreground">até</span>
+                        <Input
+                          type="time"
+                          aria-label={`${WEEKDAY_NAMES[wd]}: fim do intervalo`}
+                          value={h.breakEnd}
+                          onChange={(e) => setDay(wd, { breakEnd: e.target.value })}
+                          className={timeClass}
+                        />
+                      </div>
+                      <select
+                        aria-label={`${WEEKDAY_NAMES[wd]}: local`}
+                        value={locations.includes(h.location) ? h.location : ""}
+                        onChange={(e) => setDay(wd, { location: e.target.value })}
+                        className={selectClass}
+                      >
+                        <option value="">Qualquer</option>
+                        {locations.map((l) => (
+                          <option key={l} value={l}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <span className="text-sm text-muted-foreground sm:col-span-3">
+                      Não atende
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+
+          <section className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="ag-slot">Duração de cada consulta</Label>
+              <select
+                id="ag-slot"
+                value={draft.slotMinutes}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, slotMinutes: Number(e.target.value) }))
+                }
+                className={`${selectClass} h-9`}
+              >
+                {SLOT_OPTIONS.map((m) => (
+                  <option key={m} value={m}>
+                    {m} minutos
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="ag-locs">Tipos de atendimento</Label>
+              <Input
+                id="ag-locs"
+                value={locationsText}
+                onChange={(e) => setLocationsText(e.target.value)}
+                placeholder="Contagem, Belo Horizonte, Online"
+              />
+              <p className="text-xs text-muted-foreground">Separe por vírgula.</p>
+            </div>
+          </section>
+
+          <section className="grid gap-3 border-t border-border pt-4">
+            <label className="flex items-start gap-3">
+              <Switch
+                className="mt-0.5"
+                checked={draft.aiBookingEnabled}
+                onCheckedChange={(v) =>
+                  setDraft((d) => ({ ...d, aiBookingEnabled: Boolean(v) }))
+                }
+              />
+              <span>
+                <span className="block text-sm text-foreground">
+                  Agente de IA pode agendar consultas sozinho
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Ele oferece só os horários livres desta agenda e grava a consulta
+                  quando o paciente escolhe. Vale apenas com a resposta automática
+                  ligada em Agentes de IA.
+                </span>
+              </span>
+            </label>
+            {draft.aiBookingEnabled && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="ag-ahead">Oferecer horários até quantos dias à frente</Label>
+                  <Input
+                    id="ag-ahead"
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={draft.aiDaysAhead}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        aiDaysAhead: Math.min(60, Math.max(1, Number(e.target.value) || 1)),
+                      }))
+                    }
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="ag-notice">Antecedência mínima, em horas</Label>
+                  <Input
+                    id="ag-notice"
+                    type="number"
+                    min={0}
+                    max={168}
+                    value={draft.aiMinNoticeHours}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        aiMinNoticeHours: Math.min(168, Math.max(0, Number(e.target.value) || 0)),
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+            <p className="text-sm text-muted-foreground">
+              Feriados estaduais e municipais devem ser bloqueados direto no calendário.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={blocking}
+              onClick={blockHolidays}
+            >
+              {blocking ? "Bloqueando…" : `Bloquear feriados nacionais de ${year}`}
+            </Button>
+          </section>
+        </div>
+
+        <DialogFooter>
+          <Button type="button" disabled={saving} onClick={save}>
+            {saving ? "Salvando…" : "Salvar horários"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

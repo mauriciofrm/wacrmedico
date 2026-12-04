@@ -13,6 +13,15 @@ import {
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import {
+  BOOKING_UNAVAILABLE_TEXT,
+  bookFromAi,
+  bookingConfirmationText,
+  buildAgendaPrompt,
+  loadAgendaForAi,
+  parseBooking,
+  type AgendaForAi,
+} from '@/lib/agenda/ai-booking'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
@@ -130,17 +139,36 @@ export async function dispatchInboundToAiReply(
       latestUserMessage(messages),
     )
 
+    // Agenda: when the account lets the bot book, show it the free
+    // slots. Best-effort — a failing agenda lookup (e.g. migration 061
+    // not applied yet) must not cost the customer their reply.
+    let agenda: AgendaForAi | null = null
+    try {
+      agenda = await loadAgendaForAi(db, accountId, contactId)
+    } catch (err) {
+      console.warn('[ai auto-reply] agenda lookup failed (continuing):', err)
+    }
+
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
+      extraSections: agenda ? [buildAgendaPrompt(agenda)] : undefined,
     })
 
-    const { text, handoff, usage } = await generateReply({
+    const generated = await generateReply({
       config,
       systemPrompt,
       messages,
     })
+    const { handoff, usage } = generated
+    // Always strip the booking marker — even with the agenda off, a
+    // model that emits one must never leak it to the customer.
+    const parsed = parseBooking(generated.text)
+    let text = parsed.text
+    // A reply that was nothing but the marker still has something to
+    // say once the booking is recorded below.
+    const bookingOnly = !text && !!parsed.booking && !!agenda
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -156,7 +184,7 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
-    if (handoff || !text) {
+    if (handoff || (!text && !bookingOnly)) {
       // The model can't (or shouldn't) answer — stop auto-replying on
       // this thread and hand it to a human. We (a) pause the bot here
       // (sticky until re-enabled), (b) route the conversation to the
@@ -212,6 +240,25 @@ export async function dispatchInboundToAiReply(
       return
     }
     if (claimed !== true) return
+
+    // Record the appointment the bot proposed, now that we know this
+    // reply is the one going out. The server re-validates the slot; on
+    // a miss the customer hears that instead of a false confirmation.
+    if (parsed.booking && agenda) {
+      const outcome = await bookFromAi(db, {
+        agenda,
+        request: parsed.booking,
+        accountId,
+        userId: configOwnerUserId,
+        contactId,
+        conversationId,
+      })
+      if (outcome.ok) {
+        if (!text) text = bookingConfirmationText(outcome)
+      } else {
+        text = BOOKING_UNAVAILABLE_TEXT
+      }
+    }
 
     await engineSendText({
       accountId,

@@ -1,7 +1,10 @@
 "use client";
 
 import type { Deal, PipelineStage } from "@/types";
-import { Calendar, Check, X } from "lucide-react";
+import { Calendar, Check, MessageSquare, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
 import { formatCurrency } from "@/lib/currency";
 import { useLocale, useTranslations } from "next-intl";
 
@@ -31,6 +34,25 @@ export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
   const locale = useLocale();
   const contactLabel = deal.contact?.name || deal.contact?.phone || t("noContact");
   const assigneeLabel = deal.assignee?.full_name || null;
+  const router = useRouter();
+
+  // Jump straight to this contact's WhatsApp thread (newest one). The
+  // card itself is a <button>, so this is a span acting as a link —
+  // nesting a real <a>/<button> inside a button is invalid HTML.
+  async function openConversation(e: React.SyntheticEvent) {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!deal.contact_id) return;
+    const { data } = await createClient()
+      .from("conversations")
+      .select("id")
+      .eq("contact_id", deal.contact_id)
+      .order("last_message_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (data?.id) router.push(`/inbox?c=${data.id}`);
+    else toast.info(t("noConversation"));
+  }
 
   return (
     <button
@@ -79,6 +101,21 @@ export function DealCard({ deal, stage, onEdit, isOverlay }: DealCardProps) {
           {initials(deal.contact?.name, deal.contact?.phone)}
         </span>
         <span className="truncate text-xs text-muted-foreground">{contactLabel}</span>
+        {deal.contact_id && !isOverlay && (
+          <span
+            role="link"
+            tabIndex={0}
+            title={t("openConversation")}
+            aria-label={t("openConversation")}
+            onClick={openConversation}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void openConversation(e);
+            }}
+            className="ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-primary hover:bg-primary/15"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+          </span>
+        )}
       </div>
 
       <div className="mt-2 flex items-center justify-between">

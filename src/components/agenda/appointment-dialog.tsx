@@ -1,0 +1,403 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  isDate,
+  isTime,
+  utcToZoned,
+  zonedToUtc,
+  type AgendaSettings,
+} from "@/lib/agenda/slots";
+import {
+  APPOINTMENT_STATUSES,
+  STATUS_LABEL,
+  type Appointment,
+  type AppointmentStatus,
+} from "./types";
+
+interface ContactHit {
+  id: string;
+  name: string | null;
+  phone: string | null;
+}
+
+interface AppointmentDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  settings: AgendaSettings;
+  /** Editing when set; creating otherwise. */
+  appointment: Appointment | null;
+  /** Prefill for a new appointment. */
+  defaultDay: string;
+  defaultTime: string;
+  defaultLocation: string;
+  canEdit: boolean;
+  onSaved: () => void;
+}
+
+const selectClass =
+  "h-9 w-full rounded-lg border border-border bg-muted px-2.5 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-60";
+
+/** Strip characters that would break a PostgREST `or=` filter. */
+function safeTerm(raw: string): string {
+  return raw.replace(/[,()%*\\]/g, " ").trim();
+}
+
+export function AppointmentDialog({
+  open,
+  onOpenChange,
+  settings,
+  appointment,
+  defaultDay,
+  defaultTime,
+  defaultLocation,
+  canEdit,
+  onSaved,
+}: AppointmentDialogProps) {
+  const supabase = createClient();
+  const router = useRouter();
+  const { accountId, user } = useAuth();
+
+  const [patientName, setPatientName] = useState("");
+  const [patientPhone, setPatientPhone] = useState("");
+  const [contactId, setContactId] = useState<string | null>(null);
+  const [day, setDay] = useState("");
+  const [time, setTime] = useState("");
+  const [location, setLocation] = useState("");
+  const [status, setStatus] = useState<AppointmentStatus>("scheduled");
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const [hits, setHits] = useState<ContactHit[]>([]);
+  const searchSeq = useRef(0);
+
+  // Prop-driven reset each time the dialog opens.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!open) return;
+    if (appointment) {
+      const z = utcToZoned(appointment.starts_at, settings.timezone);
+      setPatientName(appointment.patient_name);
+      setPatientPhone(appointment.patient_phone ?? "");
+      setContactId(appointment.contact_id);
+      setDay(z.day);
+      setTime(z.time);
+      setLocation(appointment.location ?? "");
+      setStatus(appointment.status);
+      setNotes(appointment.notes ?? "");
+    } else {
+      setPatientName("");
+      setPatientPhone("");
+      setContactId(null);
+      setDay(defaultDay);
+      setTime(defaultTime);
+      setLocation(defaultLocation);
+      setStatus("scheduled");
+      setNotes("");
+    }
+    setHits([]);
+  }, [open, appointment, defaultDay, defaultTime, defaultLocation, settings.timezone]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Suggest existing patients while the name is being typed.
+  useEffect(() => {
+    if (!open || !accountId || contactId) return;
+    const term = safeTerm(patientName);
+    const seq = ++searchSeq.current;
+    if (term.length < 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHits([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const { data } = await supabase
+        .from("contacts")
+        .select("id, name, phone")
+        .eq("account_id", accountId)
+        .or(`name.ilike.%${term}%,phone.ilike.%${term}%`)
+        .order("name")
+        .limit(6);
+      if (seq !== searchSeq.current) return;
+      setHits((data ?? []) as ContactHit[]);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [open, accountId, contactId, patientName, supabase]);
+
+  function pickContact(c: ContactHit) {
+    setContactId(c.id);
+    setPatientName(c.name || c.phone || "");
+    setPatientPhone(c.phone ?? "");
+    setHits([]);
+  }
+
+  async function save() {
+    if (!accountId) return;
+    const name = patientName.trim();
+    if (!name) {
+      toast.error("Informe o nome do paciente.");
+      return;
+    }
+    if (!isDate(day) || !isTime(time)) {
+      toast.error("Informe a data e o horário da consulta.");
+      return;
+    }
+    const startsAt = zonedToUtc(day, time, settings.timezone);
+    const endsAt = new Date(startsAt.getTime() + settings.slotMinutes * 60_000);
+    const payload = {
+      contact_id: contactId,
+      patient_name: name,
+      patient_phone: patientPhone.trim() || null,
+      starts_at: startsAt.toISOString(),
+      ends_at: endsAt.toISOString(),
+      location: location || null,
+      status,
+      notes: notes.trim() || null,
+    };
+
+    setSaving(true);
+    const { error } = appointment
+      ? await supabase.from("appointments").update(payload).eq("id", appointment.id)
+      : await supabase.from("appointments").insert({
+          ...payload,
+          account_id: accountId,
+          user_id: user?.id ?? null,
+          source: "manual",
+        });
+    setSaving(false);
+
+    if (error) {
+      toast.error(
+        error.code === "23505"
+          ? "Já existe uma consulta marcada nesse dia e horário."
+          : `Não foi possível salvar: ${error.message}`,
+      );
+      return;
+    }
+    toast.success(appointment ? "Consulta atualizada." : "Consulta agendada.");
+    onOpenChange(false);
+    onSaved();
+  }
+
+  async function cancelAppointment() {
+    if (!appointment) return;
+    setSaving(true);
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: "cancelled" })
+      .eq("id", appointment.id);
+    setSaving(false);
+    if (error) {
+      toast.error(`Não foi possível cancelar: ${error.message}`);
+      return;
+    }
+    toast.success("Consulta cancelada. O horário voltou a ficar livre.");
+    onOpenChange(false);
+    onSaved();
+  }
+
+  async function openConversation() {
+    if (!contactId) return;
+    const { data } = await supabase
+      .from("conversations")
+      .select("id")
+      .eq("contact_id", contactId)
+      .order("last_message_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (data?.id) router.push(`/inbox?c=${data.id}`);
+    else toast.info("Este paciente ainda não tem conversa no WhatsApp.");
+  }
+
+  const locationOptions =
+    location && !settings.locations.includes(location)
+      ? [...settings.locations, location]
+      : settings.locations;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{appointment ? "Consulta" : "Nova consulta"}</DialogTitle>
+        </DialogHeader>
+
+        <div className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="ag-name">Paciente</Label>
+            <Input
+              id="ag-name"
+              value={patientName}
+              disabled={!canEdit}
+              onChange={(e) => {
+                setPatientName(e.target.value);
+                // Typing again detaches the picked contact.
+                if (contactId) setContactId(null);
+              }}
+              placeholder="Nome ou telefone"
+              autoComplete="off"
+            />
+            {hits.length > 0 && (
+              <ul className="overflow-hidden rounded-lg border border-border">
+                {hits.map((c) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => pickContact(c)}
+                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                    >
+                      <span className="truncate text-foreground">
+                        {c.name || "Sem nome"}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {c.phone}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {contactId ? (
+              <p className="text-xs text-muted-foreground">
+                Vinculada ao cadastro do paciente.{" "}
+                <button
+                  type="button"
+                  onClick={openConversation}
+                  className="text-primary underline-offset-2 hover:underline"
+                >
+                  Abrir conversa
+                </button>
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Sem vínculo com o cadastro. Escolha um paciente da lista para vincular.
+              </p>
+            )}
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="ag-phone">Telefone</Label>
+            <Input
+              id="ag-phone"
+              value={patientPhone}
+              disabled={!canEdit}
+              onChange={(e) => setPatientPhone(e.target.value)}
+              placeholder="Opcional"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="ag-day">Data</Label>
+              <Input
+                id="ag-day"
+                type="date"
+                value={day}
+                disabled={!canEdit}
+                onChange={(e) => setDay(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="ag-time">Horário</Label>
+              <Input
+                id="ag-time"
+                type="time"
+                value={time}
+                disabled={!canEdit}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="ag-location">Atendimento</Label>
+              <select
+                id="ag-location"
+                value={location}
+                disabled={!canEdit}
+                onChange={(e) => setLocation(e.target.value)}
+                className={selectClass}
+              >
+                <option value="">Não informado</option>
+                {locationOptions.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="ag-status">Situação</Label>
+              <select
+                id="ag-status"
+                value={status}
+                disabled={!canEdit}
+                onChange={(e) => setStatus(e.target.value as AppointmentStatus)}
+                className={selectClass}
+              >
+                {APPOINTMENT_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="ag-notes">Observações</Label>
+            <Textarea
+              id="ag-notes"
+              value={notes}
+              disabled={!canEdit}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              placeholder="Visível só para a equipe"
+            />
+          </div>
+
+          {appointment?.source === "ai" && (
+            <p className="text-xs text-muted-foreground">
+              Agendada pelo agente de IA na conversa do WhatsApp.
+            </p>
+          )}
+        </div>
+
+        {canEdit && (
+          <DialogFooter className="gap-2 sm:justify-between">
+            {appointment && appointment.status !== "cancelled" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-red-500 hover:text-red-500"
+                disabled={saving}
+                onClick={cancelAppointment}
+              >
+                Cancelar consulta
+              </Button>
+            ) : (
+              <span />
+            )}
+            <Button type="button" disabled={saving} onClick={save}>
+              {saving ? "Salvando…" : "Salvar"}
+            </Button>
+          </DialogFooter>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

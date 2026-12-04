@@ -20,6 +20,7 @@
     "title": "CRM Template for WhatsApp",
     "primaryNav": "Primary",
     "dashboard": "Dashboard",
+    "agenda": "Calendar",
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",
@@ -45,6 +46,7 @@
   },
   "Header": {
     "dashboard": "Dashboard",
+    "agenda": "Calendar",
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",
@@ -791,6 +793,10 @@
       "addDeal": "Add Deal"
     },
     "card": {
+      "openConversation": "Open conversation",
+
+      "noConversation": "This contact has no WhatsApp conversation yet.",
+
       "noContact": "No contact",
       "won": "Won",
       "lost": "Lost"

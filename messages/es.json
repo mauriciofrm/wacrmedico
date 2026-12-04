@@ -20,6 +20,7 @@
     "title": "Plantilla de CRM para WhatsApp",
     "primaryNav": "Principal",
     "dashboard": "Panel",
+    "agenda": "Agenda",
     "inbox": "Bandeja de entrada",
     "notifications": "Notificaciones",
     "contacts": "Contactos",
@@ -45,6 +46,7 @@
   },
   "Header": {
     "dashboard": "Panel",
+    "agenda": "Agenda",
     "inbox": "Bandeja de entrada",
     "notifications": "Notificaciones",
     "contacts": "Contactos",
@@ -791,6 +793,10 @@
       "addDeal": "Agregar negocio"
     },
     "card": {
+      "openConversation": "Abrir conversación",
+
+      "noConversation": "Este contacto aún no tiene conversación de WhatsApp.",
+
       "noContact": "Sin contacto",
       "won": "Ganado",
       "lost": "Perdido"

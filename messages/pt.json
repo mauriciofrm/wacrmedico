@@ -20,6 +20,7 @@
     "title": "CRM da Clínica",
     "primaryNav": "Principal",
     "dashboard": "Painel",
+    "agenda": "Agenda",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Pacientes",
@@ -45,6 +46,7 @@
   },
   "Header": {
     "dashboard": "Painel",
+    "agenda": "Agenda",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Pacientes",
@@ -791,6 +793,8 @@
       "addDeal": "Adicionar atendimento"
     },
     "card": {
+      "openConversation": "Abrir conversa",
+      "noConversation": "Este paciente ainda não tem conversa no WhatsApp.",
       "noContact": "Sem contato",
       "won": "Concluído",
       "lost": "Cancelado"
@@ -803,7 +807,7 @@
       "contact": "Paciente",
       "selectContact": "Selecione um paciente",
       "searchContacts": "Buscar pacientes por nome ou telefone",
-      "linkToConversation": "Vincular a uma conversa",
+      "linkToConversation": "Abrir conversa",
       "value": "Valor",
       "currency": "Moeda",
       "expectedCloseDate": "Data prevista de fechamento",
@@ -1943,7 +1947,7 @@
       "step3_1": "Acesse WhatsApp > Configuração da API",
       "step3_2": "Copie seu <strong class=\"text-foreground\">Phone Number ID</strong>",
       "step3_3": "Copie seu <strong class=\"text-foreground\">ID da conta do WhatsApp Business</strong>",
-      "step3_4": "Gere um <strong class=\"text-foreground\">Token de acesso permanente</strong> em Configurações do atendimento > Usuários do sistema",
+      "step3_4": "Gere um <strong class=\"text-foreground\">Token de acesso permanente</strong> em Configurações do negócio > Usuários do sistema",
       "step4": "Configure os webhooks",
       "step4_1": "Acesse WhatsApp > Configuração",
       "step4_2": "Clique em \"Editar\" na seção Webhook",
