@@ -341,10 +341,15 @@ export default function AgendaPage() {
                 aria-pressed={isSelected}
                 className={cn(
                   "flex min-h-20 flex-col items-start rounded-lg border p-2 text-left transition-colors",
-                  isSelected
-                    ? "border-primary bg-primary/10"
-                    : "border-border hover:bg-muted",
-                  !resolved.open && !isSelected && "bg-muted/60",
+                  isSelected ? "border-primary" : "border-border",
+                  // Days with appointments stand out in light green.
+                  count > 0
+                    ? "bg-emerald-500/15"
+                    : isSelected
+                      ? "bg-primary/10"
+                      : resolved.open
+                        ? "hover:bg-muted"
+                        : "bg-muted/60",
                   !inMonth && "opacity-45",
                 )}
               >
@@ -380,6 +385,11 @@ export default function AgendaPage() {
       <section className="rounded-xl border border-border bg-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
+            {selectedDay === today && (
+              <span className="mb-1 inline-block rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white">
+                HOJE
+              </span>
+            )}
             <h2 className="text-base font-semibold text-foreground">
               {dayTitle(selectedDay)}
             </h2>
