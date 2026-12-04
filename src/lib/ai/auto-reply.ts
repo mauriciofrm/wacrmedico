@@ -23,6 +23,10 @@ import {
   type AgendaForAi,
 } from '@/lib/agenda/ai-booking'
 
+/** Sent to the customer when the bot steps aside without a reply of its own. */
+const HANDOFF_NOTICE_TEXT =
+  'Vou passar a sua conversa para a equipe do consultório, que continua o atendimento por aqui assim que possível.'
+
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
   accountId: string
@@ -208,6 +212,21 @@ export async function dispatchInboundToAiReply(
           .update({ assigned_agent_id: config.handoffAgentId })
           .eq('id', conversationId)
           .is('assigned_agent_id', null)
+      }
+      // Tell the customer a person is taking over — a silent handoff
+      // reads as the clinic ignoring them. Best-effort: the handoff
+      // itself is already recorded above.
+      try {
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          text: handoff && text ? text : HANDOFF_NOTICE_TEXT,
+          aiGenerated: true,
+        })
+      } catch (err) {
+        console.warn('[ai auto-reply] handoff notice failed:', err)
       }
       return
     }

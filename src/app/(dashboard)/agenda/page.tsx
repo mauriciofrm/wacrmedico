@@ -62,6 +62,7 @@ export default function AgendaPage() {
   const [settingsSaved, setSettingsSaved] = useState(true);
   const [overrides, setOverrides] = useState<DayOverride[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [blockedSlots, setBlockedSlots] = useState<{ id: string; starts_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -89,7 +90,7 @@ export default function AgendaPage() {
     if (!accountId) return;
     const from = zonedToUtc(gridFirst, "00:00", tz).toISOString();
     const to = zonedToUtc(addDays(gridLast, 1), "00:00", tz).toISOString();
-    const [s, o, a] = await Promise.all([
+    const [s, o, a, b] = await Promise.all([
       supabase.from("agenda_settings").select("*").eq("account_id", accountId).maybeSingle(),
       supabase
         .from("agenda_day_overrides")
@@ -104,6 +105,12 @@ export default function AgendaPage() {
         .gte("starts_at", from)
         .lt("starts_at", to)
         .order("starts_at"),
+      supabase
+        .from("agenda_blocked_slots")
+        .select("id, starts_at")
+        .eq("account_id", accountId)
+        .gte("starts_at", from)
+        .lt("starts_at", to),
     ]);
     const err = s.error ?? o.error ?? a.error;
     if (err) {
@@ -116,6 +123,9 @@ export default function AgendaPage() {
     setSettingsSaved(Boolean(s.data));
     setOverrides((o.data ?? []) as DayOverride[]);
     setAppointments((a.data ?? []) as Appointment[]);
+    // An error here means the blocked-slots table isn't there yet; the
+    // rest of the agenda still works, so it is not a load failure.
+    setBlockedSlots(b.error ? [] : (b.data ?? []));
     setLoading(false);
   }, [accountId, gridFirst, gridLast, supabase, tz]);
 
@@ -143,13 +153,20 @@ export default function AgendaPage() {
   const slotTimes = slotTimesForDay(selectedDay, settings, overrides);
 
   // One row per slot, plus any live appointment booked off-grid.
+  const blockedByTime = new Map<string, string>();
+  for (const b of blockedSlots) {
+    const z = utcToZoned(b.starts_at, tz);
+    if (z.day === selectedDay) blockedByTime.set(z.time, b.id);
+  }
   const rows = [...new Set([...slotTimes, ...live.map((a) => a.time)])]
     .sort()
     .map((time) => ({
       time,
       appointment: live.find((a) => a.time === time) ?? null,
+      blockId: blockedByTime.get(time) ?? null,
     }));
-  const freeCount = rows.filter((r) => !r.appointment).length;
+  const freeCount = rows.filter((r) => !r.appointment && !r.blockId).length;
+  const blockedCount = rows.filter((r) => !r.appointment && r.blockId).length;
 
   function goToMonth(firstDay: string) {
     setMonthStart(firstDay);
@@ -201,6 +218,31 @@ export default function AgendaPage() {
       .eq("day", selectedDay);
     setBusy(false);
     if (error) toast.error(`Não foi possível salvar: ${error.message}`);
+    else await load();
+  }
+
+  async function blockSlot(time: string) {
+    if (!accountId) return;
+    setBusy(true);
+    const { error } = await supabase.from("agenda_blocked_slots").insert({
+      account_id: accountId,
+      starts_at: zonedToUtc(selectedDay, time, tz).toISOString(),
+    });
+    setBusy(false);
+    if (error) {
+      toast.error(
+        error.code === "42P01" || error.code === "PGRST205"
+          ? "Falta executar o arquivo agenda-bloqueio-horarios.sql no SQL Editor do Supabase."
+          : `Não foi possível bloquear: ${error.message}`,
+      );
+    } else await load();
+  }
+
+  async function unblockSlot(id: string) {
+    setBusy(true);
+    const { error } = await supabase.from("agenda_blocked_slots").delete().eq("id", id);
+    setBusy(false);
+    if (error) toast.error(`Não foi possível liberar: ${error.message}`);
     else await load();
   }
 
@@ -343,7 +385,7 @@ export default function AgendaPage() {
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {selected.open
-                ? `${live.length} ${live.length === 1 ? "consulta" : "consultas"}, ${freeCount} ${freeCount === 1 ? "horário livre" : "horários livres"}`
+                ? `${live.length} ${live.length === 1 ? "consulta" : "consultas"}, ${freeCount} ${freeCount === 1 ? "horário livre" : "horários livres"}${blockedCount > 0 ? `, ${blockedCount} ${blockedCount === 1 ? "bloqueado" : "bloqueados"}` : ""}`
                 : selected.origin === "override"
                   ? `Dia bloqueado${selected.reason ? `: ${selected.reason}` : ""}`
                   : "Sem atendimento neste dia da semana"}
@@ -353,7 +395,7 @@ export default function AgendaPage() {
             </p>
           </div>
           {canEdit && (
-            <Button size="sm" onClick={() => openNew(rows.find((r) => !r.appointment)?.time ?? "")}>
+            <Button size="sm" onClick={() => openNew(rows.find((r) => !r.appointment && !r.blockId)?.time ?? "")}>
               <Plus className="h-4 w-4" />
               Nova consulta
             </Button>
@@ -366,7 +408,7 @@ export default function AgendaPage() {
               Nenhum horário neste dia.
             </li>
           )}
-          {rows.map(({ time, appointment }) => (
+          {rows.map(({ time, appointment, blockId }) => (
             <li key={time} className="flex items-center gap-3 py-2">
               <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-foreground">
                 {time}
@@ -400,13 +442,38 @@ export default function AgendaPage() {
                     {STATUS_LABEL[appointment.status]}
                   </span>
                 </button>
+              ) : blockId ? (
+                <div className="flex flex-1 items-center justify-between gap-3 px-2">
+                  <span className="text-sm text-muted-foreground line-through">Bloqueado</span>
+                  {canEdit && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => unblockSlot(blockId)}
+                    >
+                      Liberar
+                    </Button>
+                  )}
+                </div>
               ) : (
                 <div className="flex flex-1 items-center justify-between gap-3 px-2">
                   <span className="text-sm text-muted-foreground">Livre</span>
                   {canEdit && (
-                    <Button variant="ghost" size="sm" onClick={() => openNew(time)}>
-                      Agendar
-                    </Button>
+                    <span className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground"
+                        disabled={busy}
+                        onClick={() => blockSlot(time)}
+                      >
+                        Bloquear
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => openNew(time)}>
+                        Agendar
+                      </Button>
+                    </span>
                   )}
                 </div>
               )}

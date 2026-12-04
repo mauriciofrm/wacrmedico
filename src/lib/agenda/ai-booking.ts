@@ -80,7 +80,7 @@ export async function loadAgendaForAi(
   const lastDay = addDays(today, settings.aiDaysAhead)
   const rangeEnd = zonedToUtc(addDays(lastDay, 1), '00:00', settings.timezone)
 
-  const [{ data: overrides }, { data: booked }, { data: mine }] = await Promise.all([
+  const [{ data: overrides }, { data: booked }, { data: mine }, { data: blocked }] = await Promise.all([
     db
       .from('agenda_day_overrides')
       .select('day, is_open, start_time, end_time, reason')
@@ -103,12 +103,24 @@ export async function loadAgendaForAi(
       .gte('starts_at', now.toISOString())
       .order('starts_at', { ascending: true })
       .limit(5),
+    // Single slots the team closed by hand. A missing table (migration
+    // 062 not applied yet) comes back as an error with null data, which
+    // simply means "nothing blocked".
+    db
+      .from('agenda_blocked_slots')
+      .select('starts_at')
+      .eq('account_id', accountId)
+      .gte('starts_at', now.toISOString())
+      .lt('starts_at', rangeEnd.toISOString()),
   ])
 
   const free = freeSlots({
     settings,
     overrides: (overrides ?? []) as DayOverride[],
-    booked: booked ?? [],
+    booked: [
+      ...(booked ?? []),
+      ...(blocked ?? []).map((b) => ({ starts_at: b.starts_at as string, status: 'blocked' })),
+    ],
     now,
     days: settings.aiDaysAhead + 1,
     minNoticeHours: settings.aiMinNoticeHours,
@@ -159,6 +171,8 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
     '   Example: [[AGENDAR|2026-12-10|14:00|Online|Maria da Silva Souza]]',
     '4. Emit that line once per conversation turn, only for a slot in the list above. The system removes it before the patient sees the message and records the appointment; if the slot was just taken, the system tells the patient and you offer another.',
     '5. Never emit that line while you are still offering options or waiting for the patient to choose.',
+    '6. Do NOT hand the conversation off just because the patient asked for an appointment or named a day or time: you have the list. If the time they asked for is not in it, say it is unavailable and offer the closest free ones. Never say the team will check availability.',
+    '7. If the patient asks whether the appointment was booked, answer from "This patient already has" above; if nothing is listed there, nothing is booked yet — say so and offer slots.',
   )
   return lines.join('\n')
 }
