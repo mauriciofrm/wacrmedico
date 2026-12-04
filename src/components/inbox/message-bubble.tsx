@@ -150,7 +150,7 @@ function StatusIcon({
     case "delivered":
       return <CheckCheck className="h-3 w-3 text-muted-foreground" />;
     case "read":
-      return <CheckCheck className="h-3 w-3 text-blue-400" />;
+      return <CheckCheck className="h-3 w-3 text-[#53bdeb]" />;
     case "failed":
       return (
         <span className="inline-flex" title={title ?? undefined}>
@@ -397,10 +397,13 @@ export function MessageBubble({
     >
       <div
         className={cn(
-          "relative rounded-2xl px-3 py-2",
+          // wa-out / wa-in (globals.css) repaint the bubble in WhatsApp
+          // Web's colours; wa-out does it by re-pointing --primary, so
+          // every on-primary child (chips, ticks, quotes) follows along.
+          "relative rounded-lg px-3 py-2 shadow-[0_1px_0.5px_rgb(11_20_26/0.13)]",
           isAgent
-            ? "rounded-br-md bg-primary text-primary-foreground"
-            : "rounded-bl-md bg-muted text-foreground",
+            ? "wa-out rounded-tr-none bg-primary text-primary-foreground"
+            : "wa-in rounded-tl-none",
         )}
       >
         {reply && (

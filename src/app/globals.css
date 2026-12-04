@@ -243,3 +243,12 @@ html[data-theme="rose"] {
     @apply font-sans;
   }
 }
+/* Inbox thread in WhatsApp Web colours, so the team reads the chat the
+ * way the patient sees it. Fixed values on purpose: they must not follow
+ * the account accent colour. */
+.wa-chat { background-color: #efeae2; }
+.wa-in { background-color: #ffffff; color: #111b21; }
+.wa-out { --primary: #d9fdd3; --primary-foreground: #111b21; }
+.dark .wa-chat { background-color: #0b141a; }
+.dark .wa-in { background-color: #202c33; color: #e9edef; }
+.dark .wa-out { --primary: #005c4b; --primary-foreground: #e9edef; }
