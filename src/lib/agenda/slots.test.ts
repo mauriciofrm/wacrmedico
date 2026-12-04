@@ -93,6 +93,7 @@ describe('parseBooking', () => {
     expect(parseBooking('Temos horário na quinta às 14:00.')).toEqual({
       text: 'Temos horário na quinta às 14:00.',
       booking: null,
+      confirm: false,
     })
   })
 })

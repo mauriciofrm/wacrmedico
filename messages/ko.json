@@ -21,6 +21,8 @@
     "primaryNav": "기본 메뉴",
     "dashboard": "대시보드",
     "agenda": "일정",
+    "rotina": "루틴",
+    "planos": "플랜",
     "inbox": "인박스",
     "notifications": "알림",
     "contacts": "연락처",
@@ -47,6 +49,8 @@
   "Header": {
     "dashboard": "대시보드",
     "agenda": "일정",
+    "rotina": "루틴",
+    "planos": "플랜",
     "inbox": "인박스",
     "notifications": "알림",
     "contacts": "연락처",

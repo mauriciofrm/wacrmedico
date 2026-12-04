@@ -27,6 +27,12 @@ export interface AgendaSettings {
   aiBookingEnabled: boolean
   aiDaysAhead: number
   aiMinNoticeHours: number
+  /** Send a WhatsApp reminder before each appointment. */
+  reminderEnabled: boolean
+  reminderHoursBefore: number
+  /** Approved Meta template used when the 24h window is closed; '' = none. */
+  reminderTemplateName: string
+  reminderTemplateLanguage: string
 }
 
 export interface DayOverride {
@@ -66,6 +72,10 @@ export function defaultSettings(): AgendaSettings {
     aiBookingEnabled: false,
     aiDaysAhead: 14,
     aiMinNoticeHours: 12,
+    reminderEnabled: false,
+    reminderHoursBefore: 24,
+    reminderTemplateName: '',
+    reminderTemplateLanguage: 'pt_BR',
   }
 }
 
@@ -116,6 +126,14 @@ export function settingsFromRow(
     aiBookingEnabled: Boolean(row.ai_booking_enabled),
     aiDaysAhead: num(row.ai_days_ahead, base.aiDaysAhead),
     aiMinNoticeHours: num(row.ai_min_notice_hours, base.aiMinNoticeHours),
+    reminderEnabled: Boolean(row.reminder_enabled),
+    reminderHoursBefore: num(row.reminder_hours_before, base.reminderHoursBefore),
+    reminderTemplateName:
+      typeof row.reminder_template_name === 'string' ? row.reminder_template_name : '',
+    reminderTemplateLanguage:
+      typeof row.reminder_template_language === 'string' && row.reminder_template_language
+        ? row.reminder_template_language
+        : base.reminderTemplateLanguage,
   }
 }
 
@@ -128,6 +146,10 @@ export function settingsToRow(s: AgendaSettings) {
     ai_booking_enabled: s.aiBookingEnabled,
     ai_days_ahead: s.aiDaysAhead,
     ai_min_notice_hours: s.aiMinNoticeHours,
+    reminder_enabled: s.reminderEnabled,
+    reminder_hours_before: s.reminderHoursBefore,
+    reminder_template_name: s.reminderTemplateName.trim() || null,
+    reminder_template_language: s.reminderTemplateLanguage.trim() || 'pt_BR',
   }
 }
 

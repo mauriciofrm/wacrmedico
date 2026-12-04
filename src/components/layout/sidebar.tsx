@@ -26,6 +26,8 @@ import {
   Workflow,
   X,
   Zap,
+  ListChecks,
+  ClipboardList,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -93,6 +95,8 @@ interface NavItem {
 const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
   { href: "/agenda", labelKey: "agenda", icon: CalendarDays },
+  { href: "/rotina", labelKey: "rotina", icon: ListChecks },
+  { href: "/planos", labelKey: "planos", icon: ClipboardList },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },

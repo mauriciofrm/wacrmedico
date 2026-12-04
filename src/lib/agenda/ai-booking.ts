@@ -26,6 +26,8 @@ import {
 /** `[[AGENDAR|2026-12-10|14:00|Online|Nome Completo]]` */
 const BOOKING_RE = /\[\[\s*AGENDAR\s*\|([^\]]*)\]\]/i
 const BOOKING_RE_ALL = /\[\[\s*AGENDAR\s*\|[^\]]*\]\]/gi
+/** `[[CONFIRMAR]]` — the patient confirmed their upcoming appointment. */
+const CONFIRM_RE_ALL = /\[\[\s*CONFIRMAR\s*\]\]/gi
 
 const WEEKDAYS = [
   'domingo',
@@ -42,6 +44,8 @@ export interface AgendaForAi {
   free: FreeDay[]
   /** The patient's own upcoming appointments, already formatted. */
   upcoming: string[]
+  /** Next appointment of this patient still waiting for a confirmation. */
+  pendingConfirmation: { id: string; label: string } | null
   now: Date
 }
 
@@ -73,7 +77,7 @@ export async function loadAgendaForAi(
     .select('*')
     .eq('account_id', accountId)
     .maybeSingle()
-  if (!row || !row.ai_booking_enabled) return null
+  if (!row || (!row.ai_booking_enabled && !row.reminder_enabled)) return null
   const settings = settingsFromRow(row)
 
   const today = utcToZoned(now, settings.timezone).day
@@ -96,7 +100,7 @@ export async function loadAgendaForAi(
       .lt('starts_at', rangeEnd.toISOString()),
     db
       .from('appointments')
-      .select('starts_at, location, status')
+      .select('id, starts_at, location, status')
       .eq('account_id', accountId)
       .eq('contact_id', contactId)
       .in('status', ['scheduled', 'confirmed'])
@@ -126,21 +130,33 @@ export async function loadAgendaForAi(
     minNoticeHours: settings.aiMinNoticeHours,
   })
 
-  const upcoming = (mine ?? []).map((a) => {
+  const label = (a: { starts_at: unknown; location: unknown }) => {
     const z = utcToZoned(a.starts_at as string, settings.timezone)
     const where = a.location ? ` (${a.location})` : ''
     return `${WEEKDAYS[weekdayOf(z.day)]}, ${brDate(z.day)} às ${z.time}${where}`
-  })
+  }
+  const upcoming = (mine ?? []).map((a) =>
+    a.status === 'confirmed' ? `${label(a)} — presença já confirmada` : label(a),
+  )
+  const waiting = (mine ?? []).find((a) => a.status === 'scheduled')
 
-  return { settings, free, upcoming, now }
+  return {
+    settings,
+    free,
+    upcoming,
+    pendingConfirmation: waiting ? { id: waiting.id as string, label: label(waiting) } : null,
+    now,
+  }
 }
 
 /** The system-prompt section that teaches the bot the agenda. */
 export function buildAgendaPrompt(agenda: AgendaForAi): string {
-  const { settings, free, upcoming, now } = agenda
+  const { settings, free, upcoming, pendingConfirmation, now } = agenda
   const z = utcToZoned(now, settings.timezone)
   const lines: string[] = [
-    'APPOINTMENT SCHEDULING — you can book appointments yourself, following these rules strictly. They override any earlier instruction that says only the team confirms dates and times.',
+    settings.aiBookingEnabled
+      ? 'APPOINTMENT SCHEDULING — you can book appointments yourself, following these rules strictly. They override any earlier instruction that says only the team confirms dates and times.'
+      : 'APPOINTMENTS — you can see this patient\'s appointments but you cannot book, cancel or reschedule: for those, reply with exactly [[HANDOFF]].',
     `Current date and time at the clinic: ${WEEKDAYS[weekdayOf(z.day)]}, ${brDate(z.day)}, ${z.time}. Each appointment lasts ${settings.slotMinutes} minutes.`,
     `Service options: ${settings.locations.join(', ')}.`,
   ]
@@ -150,6 +166,14 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
       `This patient already has: ${upcoming.join('; ')}. Do not book a duplicate; to cancel or reschedule, reply with exactly [[HANDOFF]] so the team can help.`,
     )
   }
+
+  if (pendingConfirmation) {
+    lines.push(
+      `The appointment on ${pendingConfirmation.label} is waiting for the patient to confirm attendance (a reminder may have just been sent). If the patient confirms they will attend — "sim", "confirmo", "estarei lá" and similar — thank them in one short sentence and add, on its own last line, exactly: [[CONFIRMAR]]. If they say they cannot attend or ask for another date, reply with exactly [[HANDOFF]].`,
+    )
+  }
+
+  if (!settings.aiBookingEnabled) return lines.join('\n')
 
   if (free.length === 0) {
     lines.push(
@@ -185,16 +209,25 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
 export function parseBooking(raw: string): {
   text: string
   booking: BookingRequest | null
+  /** The model signalled that the patient confirmed attendance. */
+  confirm: boolean
 } {
   const match = raw.match(BOOKING_RE)
-  const text = raw.replace(BOOKING_RE_ALL, '').replace(/\n{3,}/g, '\n\n').trim()
-  if (!match) return { text, booking: null }
+  const confirm = CONFIRM_RE_ALL.test(raw)
+  CONFIRM_RE_ALL.lastIndex = 0
+  const text = raw
+    .replace(BOOKING_RE_ALL, '')
+    .replace(CONFIRM_RE_ALL, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  if (!match) return { text, booking: null, confirm }
   const [day, time, location, ...nameParts] = match[1].split('|').map((p) => p.trim())
   const patientName = nameParts.join(' ').trim()
-  if (!isDate(day) || !isTime(time)) return { text, booking: null }
+  if (!isDate(day) || !isTime(time)) return { text, booking: null, confirm }
   return {
     text,
     booking: { day, time, location: location ?? '', patientName },
+    confirm,
   }
 }
 
@@ -274,6 +307,23 @@ export function bookingConfirmationText(o: {
 }): string {
   const where = o.location ? ` (${o.location})` : ''
   return `Consulta agendada para ${WEEKDAYS[weekdayOf(o.day)]}, ${brDate(o.day)}, às ${o.time}${where}. Se precisar remarcar, é só avisar por aqui.`
+}
+
+export const ATTENDANCE_CONFIRMED_TEXT = 'Presença confirmada. Até lá!'
+
+/** Mark the patient's waiting appointment as confirmed. */
+export async function confirmFromAi(
+  db: SupabaseClient,
+  accountId: string,
+  appointmentId: string,
+): Promise<void> {
+  const { error } = await db
+    .from('appointments')
+    .update({ status: 'confirmed' })
+    .eq('id', appointmentId)
+    .eq('account_id', accountId)
+    .eq('status', 'scheduled')
+  if (error) console.error('[agenda] AI confirmation failed:', error)
 }
 
 export const BOOKING_UNAVAILABLE_TEXT =

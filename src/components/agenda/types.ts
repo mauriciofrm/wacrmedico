@@ -34,4 +34,11 @@ export interface Appointment {
   status: AppointmentStatus;
   notes: string | null;
   source: "manual" | "ai";
+  visit_type?: string | null;
+  price?: number | null;
+  on_plan?: boolean | null;
+  reminder_sent_at?: string | null;
+  reminder_status?: "sent" | "manual" | "failed" | null;
 }
+
+export const VISIT_TYPES = ["Primeira consulta", "Retorno", "Consulta recorrente"];

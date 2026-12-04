@@ -21,6 +21,8 @@
     "primaryNav": "Principal",
     "dashboard": "Painel",
     "agenda": "Agenda",
+    "rotina": "Rotina",
+    "planos": "Planos",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Pacientes",
@@ -47,6 +49,8 @@
   "Header": {
     "dashboard": "Painel",
     "agenda": "Agenda",
+    "rotina": "Rotina",
+    "planos": "Planos",
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Pacientes",

@@ -21,6 +21,8 @@
     "primaryNav": "Primary",
     "dashboard": "Dashboard",
     "agenda": "Calendar",
+    "rotina": "Routine",
+    "planos": "Plans",
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",
@@ -47,6 +49,8 @@
   "Header": {
     "dashboard": "Dashboard",
     "agenda": "Calendar",
+    "rotina": "Routine",
+    "planos": "Plans",
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",

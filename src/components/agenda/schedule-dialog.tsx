@@ -127,7 +127,11 @@ export function ScheduleDialog({
       );
     setSaving(false);
     if (error) {
-      toast.error(`Não foi possível salvar: ${error.message}`);
+      toast.error(
+        error.code === "PGRST204"
+          ? "Falta executar o arquivo consultorio-setup.sql no SQL Editor do Supabase."
+          : `Não foi possível salvar: ${error.message}`,
+      );
       return;
     }
     toast.success("Horários de atendimento salvos.");
@@ -332,6 +336,65 @@ export function ScheduleDialog({
                     }
                   />
                 </div>
+              </div>
+            )}
+          </section>
+
+          <section className="grid gap-3 border-t border-border pt-4">
+            <label className="flex items-start gap-3">
+              <Switch
+                className="mt-0.5"
+                checked={draft.reminderEnabled}
+                onCheckedChange={(v) =>
+                  setDraft((d) => ({ ...d, reminderEnabled: Boolean(v) }))
+                }
+              />
+              <span>
+                <span className="block text-sm text-foreground">
+                  Enviar lembrete da consulta pelo WhatsApp
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  O agente de IA pergunta se o paciente confirma a presença e marca a
+                  consulta como confirmada quando ele responde que sim. Enviado entre 8h
+                  e 20h, só para consultas vinculadas a um paciente do cadastro.
+                </span>
+              </span>
+            </label>
+            {draft.reminderEnabled && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="ag-rem-hours">Quantas horas antes da consulta</Label>
+                  <Input
+                    id="ag-rem-hours"
+                    type="number"
+                    min={1}
+                    max={72}
+                    value={draft.reminderHoursBefore}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        reminderHoursBefore: Math.min(72, Math.max(1, Number(e.target.value) || 1)),
+                      }))
+                    }
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="ag-rem-tpl">Nome do modelo aprovado na Meta (opcional)</Label>
+                  <Input
+                    id="ag-rem-tpl"
+                    value={draft.reminderTemplateName}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, reminderTemplateName: e.target.value }))
+                    }
+                    placeholder="Ex.: lembrete_consulta"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  O WhatsApp só permite mensagem livre até 24 horas depois da última
+                  mensagem do paciente. Fora desse prazo o lembrete precisa de um modelo
+                  aprovado, com três variáveis no texto: nome, data e horário. Sem modelo,
+                  o lembrete aparece como pendência no Painel para a equipe enviar.
+                </p>
               </div>
             )}
           </section>

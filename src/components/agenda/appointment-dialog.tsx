@@ -26,6 +26,7 @@ import {
 import {
   APPOINTMENT_STATUSES,
   STATUS_LABEL,
+  VISIT_TYPES,
   type Appointment,
   type AppointmentStatus,
 } from "./types";
@@ -81,6 +82,9 @@ export function AppointmentDialog({
   const [location, setLocation] = useState("");
   const [status, setStatus] = useState<AppointmentStatus>("scheduled");
   const [notes, setNotes] = useState("");
+  const [visitType, setVisitType] = useState("");
+  const [price, setPrice] = useState("");
+  const [onPlan, setOnPlan] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [hits, setHits] = useState<ContactHit[]>([]);
@@ -100,6 +104,9 @@ export function AppointmentDialog({
       setLocation(appointment.location ?? "");
       setStatus(appointment.status);
       setNotes(appointment.notes ?? "");
+      setVisitType(appointment.visit_type ?? "");
+      setPrice(appointment.price != null ? String(appointment.price) : "");
+      setOnPlan(Boolean(appointment.on_plan));
     } else {
       setPatientName("");
       setPatientPhone("");
@@ -109,6 +116,9 @@ export function AppointmentDialog({
       setLocation(defaultLocation);
       setStatus("scheduled");
       setNotes("");
+      setVisitType("");
+      setPrice("");
+      setOnPlan(false);
     }
     setHits([]);
   }, [open, appointment, defaultDay, defaultTime, defaultLocation, settings.timezone]);
@@ -156,6 +166,11 @@ export function AppointmentDialog({
       toast.error("Informe a data e o horário da consulta.");
       return;
     }
+    const priceNumber = price.trim() ? Number(price.replace(",", ".")) : null;
+    if (priceNumber !== null && (!Number.isFinite(priceNumber) || priceNumber < 0)) {
+      toast.error("Confira o valor da consulta.");
+      return;
+    }
     const startsAt = zonedToUtc(day, time, settings.timezone);
     const endsAt = new Date(startsAt.getTime() + settings.slotMinutes * 60_000);
     const payload = {
@@ -167,6 +182,9 @@ export function AppointmentDialog({
       location: location || null,
       status,
       notes: notes.trim() || null,
+      visit_type: visitType.trim() || null,
+      price: priceNumber,
+      on_plan: onPlan,
     };
 
     setSaving(true);
@@ -184,7 +202,9 @@ export function AppointmentDialog({
       toast.error(
         error.code === "23505"
           ? "Já existe uma consulta marcada nesse dia e horário."
-          : `Não foi possível salvar: ${error.message}`,
+          : error.code === "PGRST204"
+            ? "Falta executar o arquivo consultorio-setup.sql no SQL Editor do Supabase."
+            : `Não foi possível salvar: ${error.message}`,
       );
       return;
     }
@@ -357,6 +377,47 @@ export function AppointmentDialog({
               </select>
             </div>
           </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="ag-type">Tipo de consulta</Label>
+              <Input
+                id="ag-type"
+                list="ag-type-options"
+                value={visitType}
+                disabled={!canEdit}
+                onChange={(e) => setVisitType(e.target.value)}
+                placeholder="Ex.: Retorno"
+              />
+              <datalist id="ag-type-options">
+                {VISIT_TYPES.map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="ag-price">Valor (R$)</Label>
+              <Input
+                id="ag-price"
+                inputMode="decimal"
+                value={price}
+                disabled={!canEdit}
+                onChange={(e) => setPrice(e.target.value)}
+                placeholder="Opcional"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              checked={onPlan}
+              disabled={!canEdit}
+              onChange={(e) => setOnPlan(e.target.checked)}
+              className="h-4 w-4 accent-primary"
+            />
+            Paciente de plano de acompanhamento
+          </label>
 
           <div className="grid gap-2">
             <Label htmlFor="ag-notes">Observações</Label>

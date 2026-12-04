@@ -14,8 +14,10 @@ import {
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import {
+  ATTENDANCE_CONFIRMED_TEXT,
   BOOKING_UNAVAILABLE_TEXT,
   bookFromAi,
+  confirmFromAi,
   bookingConfirmationText,
   buildAgendaPrompt,
   loadAgendaForAi,
@@ -172,7 +174,8 @@ export async function dispatchInboundToAiReply(
     let text = parsed.text
     // A reply that was nothing but the marker still has something to
     // say once the booking is recorded below.
-    const bookingOnly = !text && !!parsed.booking && !!agenda
+    const confirming = parsed.confirm && !!agenda?.pendingConfirmation
+    const bookingOnly = !text && !!agenda && (!!parsed.booking || confirming)
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -263,6 +266,10 @@ export async function dispatchInboundToAiReply(
     // Record the appointment the bot proposed, now that we know this
     // reply is the one going out. The server re-validates the slot; on
     // a miss the customer hears that instead of a false confirmation.
+    if (confirming && agenda?.pendingConfirmation) {
+      await confirmFromAi(db, accountId, agenda.pendingConfirmation.id)
+      if (!text && !parsed.booking) text = ATTENDANCE_CONFIRMED_TEXT
+    }
     if (parsed.booking && agenda) {
       const outcome = await bookFromAi(db, {
         agenda,
