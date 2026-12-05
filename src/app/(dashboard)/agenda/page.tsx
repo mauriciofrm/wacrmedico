@@ -25,7 +25,8 @@ import {
   type DayOverride,
 } from "@/lib/agenda/slots";
 
-const WEEK_HEADER = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+// The week reads Monday → Sunday.
+const WEEK_HEADER = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
 function monthTitle(firstDay: string): string {
   const s = new Date(`${firstDay}T12:00:00Z`).toLocaleDateString("pt-BR", {
@@ -83,9 +84,9 @@ export default function AgendaPage() {
   const [blockReason, setBlockReason] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // 6 full weeks starting on the Sunday on/before the 1st.
+  // 6 full weeks starting on the Monday on/before the 1st.
   const gridDays = useMemo(() => {
-    const first = addDays(monthStart, -weekdayOf(monthStart));
+    const first = addDays(monthStart, -((weekdayOf(monthStart) + 6) % 7));
     return Array.from({ length: 42 }, (_, i) => addDays(first, i));
   }, [monthStart]);
   const gridFirst = gridDays[0];
@@ -297,7 +298,7 @@ export default function AgendaPage() {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
       {/* Month */}
-      <section className="rounded-xl border border-border bg-card p-4">
+      <section className="rounded-2xl border-2 border-foreground/80 bg-card p-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1">
             <Button
@@ -308,7 +309,7 @@ export default function AgendaPage() {
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <h2 className="min-w-44 text-center text-base font-semibold text-foreground">
+            <h2 className="min-w-48 text-center text-lg font-bold text-foreground">
               {monthTitle(monthStart)}
             </h2>
             <Button
@@ -337,14 +338,14 @@ export default function AgendaPage() {
           </p>
         )}
 
-        <div className="grid grid-cols-7 text-center text-xs text-muted-foreground">
+        <div className="grid grid-cols-7 text-center text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
           {WEEK_HEADER.map((w) => (
             <div key={w} className="pb-2">
               {w}
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-2">
           {gridDays.map((day) => {
             const inMonth = day.slice(0, 7) === monthStart.slice(0, 7);
             const resolved = resolveDay(day, settings, overrides);
@@ -360,8 +361,10 @@ export default function AgendaPage() {
                 onClick={() => selectDay(day)}
                 aria-pressed={isSelected}
                 className={cn(
-                  "flex min-h-20 flex-col items-start rounded-lg border p-2 text-left transition-colors",
-                  isSelected ? "border-primary" : "border-border",
+                  "flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 text-center transition-colors",
+                  isSelected
+                    ? "border-primary ring-2 ring-primary/40"
+                    : "border-foreground/70",
                   // Days with appointments stand out in light green.
                   count > 0
                     ? "bg-emerald-500/15"
@@ -375,23 +378,23 @@ export default function AgendaPage() {
               >
                 <span
                   className={cn(
-                    "text-sm",
+                    "text-lg font-bold tabular-nums",
                     day === today
-                      ? "rounded-md bg-primary px-1.5 font-semibold text-primary-foreground"
+                      ? "rounded-md bg-primary px-2 text-white"
                       : resolved.open
-                        ? "font-medium text-foreground"
+                        ? "text-foreground"
                         : "text-muted-foreground",
                   )}
                 >
                   {Number(day.slice(8))}
                 </span>
                 {count > 0 && (
-                  <span className="mt-auto text-xs font-medium text-foreground">
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     {count} {count === 1 ? "consulta" : "consultas"}
                   </span>
                 )}
                 {count === 0 && !resolved.open && (
-                  <span className="mt-auto line-clamp-2 text-[11px] leading-tight text-muted-foreground">
+                  <span className="line-clamp-2 text-[11px] leading-tight text-muted-foreground">
                     {blocked ? resolved.reason || "Bloqueado" : "Fechado"}
                   </span>
                 )}
@@ -402,7 +405,7 @@ export default function AgendaPage() {
       </section>
 
       {/* Day */}
-      <section className="rounded-xl border border-border bg-card p-4">
+      <section className="rounded-2xl border-2 border-foreground/80 bg-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             {selectedDay === today && (
@@ -439,7 +442,14 @@ export default function AgendaPage() {
             </li>
           )}
           {rows.map(({ time, appointment, block }) => (
-            <li key={time} className="flex items-center gap-3 py-2">
+            <li
+              key={time}
+              className={cn(
+                "flex items-center gap-3 py-2",
+                // Booked slots stand out in green.
+                appointment && "my-1 rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2",
+              )}
+            >
               <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-foreground">
                 {time}
               </span>
@@ -448,7 +458,7 @@ export default function AgendaPage() {
                 <button
                   type="button"
                   onClick={() => openEdit(appointment)}
-                  className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-muted"
+                  className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-emerald-500/20"
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm text-foreground">
