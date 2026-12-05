@@ -97,42 +97,48 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
     <TooltipProvider>
       <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-card/60 p-4 sm:grid-cols-3 xl:grid-cols-6">
         <Metric
-          icon={<BarChart3 className="h-4 w-4 text-muted-foreground" />}
+          tone="bg-[#051729]"
+          icon={<BarChart3 className="h-4 w-4" />}
           label={t("totalDeals")}
           value={String(stats.totalCount)}
           tooltip={t("totalDealsTooltip")}
           t={t}
         />
         <Metric
-          icon={<DollarSign className="h-4 w-4 text-primary" />}
+          tone="bg-emerald-600"
+          icon={<DollarSign className="h-4 w-4" />}
           label={t("pipelineValue")}
           value={formatCurrency(stats.totalValue, defaultCurrency)}
           tooltip={t("pipelineValueTooltip")}
           t={t}
         />
         <Metric
-          icon={<Target className="h-4 w-4 text-blue-400" />}
+          tone="bg-sky-500"
+          icon={<Target className="h-4 w-4" />}
           label={t("avgDealSize")}
           value={formatCurrency(stats.avgValue, defaultCurrency)}
           tooltip={t("avgDealSizeTooltip")}
           t={t}
         />
         <Metric
-          icon={<TrendingUp className="h-4 w-4 text-purple-400" />}
+          tone="bg-violet-600"
+          icon={<TrendingUp className="h-4 w-4" />}
           label={t("weightedValue")}
           value={formatCurrency(stats.weightedValue, defaultCurrency)}
           tooltip={t("weightedValueTooltip")}
           t={t}
         />
         <Metric
-          icon={<Trophy className="h-4 w-4 text-primary" />}
+          tone="bg-amber-500"
+          icon={<Trophy className="h-4 w-4" />}
           label={t("wonThisMonth")}
           value={String(stats.wonThisMonth)}
           tooltip={t("wonThisMonthTooltip")}
           t={t}
         />
         <Metric
-          icon={<XCircle className="h-4 w-4 text-red-400" />}
+          tone="bg-red-500"
+          icon={<XCircle className="h-4 w-4" />}
           label={t("lostThisMonth")}
           value={String(stats.lostThisMonth)}
           tooltip={t("lostThisMonthTooltip")}
@@ -144,12 +150,15 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
 }
 
 function Metric({
+  tone,
   icon,
   label,
   value,
   tooltip,
   t,
 }: {
+  /** Background colour class of the tile; the text on it is white. */
+  tone: string;
   icon: React.ReactNode;
   label: string;
   value: string;
@@ -158,8 +167,8 @@ function Metric({
   t: any;
 }) {
   return (
-    <div className="rounded-lg bg-muted/50 p-3">
-      <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+    <div className={`rounded-lg p-3 text-white shadow-sm ${tone}`}>
+      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/90">
         {icon}
         <span>{label}</span>
         <Tooltip>
@@ -168,7 +177,7 @@ function Metric({
               <button
                 type="button"
                 aria-label={t("howCalculated", { label })}
-                className="ml-auto text-muted-foreground hover:text-foreground focus:outline-none"
+                className="ml-auto text-white/80 hover:text-white focus:outline-none"
               />
             }
           >
@@ -179,7 +188,7 @@ function Metric({
           </TooltipContent>
         </Tooltip>
       </div>
-      <p className="mt-1 text-base font-semibold text-foreground">{value}</p>
+      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
