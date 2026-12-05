@@ -41,4 +41,10 @@ export interface Appointment {
   reminder_status?: "sent" | "manual" | "failed" | null;
 }
 
-export const VISIT_TYPES = ["Primeira consulta", "Retorno", "Consulta recorrente"];
+/** Stored in appointments.visit_type. */
+export const MODALITIES = ["Presencial", "Online"] as const;
+
+/** "Online" when the place is the online option, in-person otherwise. */
+export function modalityForLocation(location: string | null | undefined): string {
+  return (location ?? "").trim().toLowerCase() === "online" ? "Online" : "Presencial";
+}

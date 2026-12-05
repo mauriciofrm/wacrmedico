@@ -16,6 +16,7 @@ import {
   isMissingSchema,
   selectClass,
 } from "@/components/clinic/shared";
+import { Panel } from "@/components/clinic/panel";
 
 type PlanKind = "acompanhamento" | "emagrecimento";
 
@@ -185,9 +186,8 @@ export default function PlanosPage() {
   return (
     <div className="grid gap-6">
       {/* What is owed */}
-      <section className="rounded-xl border border-border bg-card p-4">
-        <h2 className="text-base font-semibold text-foreground">Pendências financeiras</h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+      <Panel title="Pendências financeiras" tone="red">
+        <p className="text-sm text-muted-foreground">
           {open.length === 0
             ? "Nenhuma cobrança em aberto."
             : `${brl(openTotal)} em aberto em ${open.length} ${open.length === 1 ? "cobrança" : "cobranças"}${overdue.length > 0 ? `, sendo ${brl(overdueTotal)} em atraso` : ""}.`}
@@ -223,15 +223,14 @@ export default function PlanosPage() {
             })}
           </ul>
         )}
-      </section>
+      </Panel>
 
       {/* New plan */}
       {canEdit && (
-        <section className="rounded-xl border border-border bg-card p-4">
-          <h2 className="text-base font-semibold text-foreground">Novo plano</h2>
+        <Panel title="Novo plano" tone="navy">
           <form
             onSubmit={addPlan}
-            className="mt-3 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_10rem_10rem_auto]"
+            className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_10rem_10rem_auto]"
           >
             <div className="grid gap-2">
               <Label htmlFor="pl-name">Paciente</Label>
@@ -266,7 +265,7 @@ export default function PlanosPage() {
               Cadastrar
             </Button>
           </form>
-        </section>
+        </Panel>
       )}
 
       {/* Plans by kind */}
@@ -275,9 +274,8 @@ export default function PlanosPage() {
         const active = all.filter((p) => p.status === "active");
         const visible = showEnded ? all : active;
         return (
-          <section key={kind} className="rounded-xl border border-border bg-card p-4">
-            <h2 className="text-base font-semibold text-foreground">{title}</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
+          <Panel key={kind} title={title} tone={kind === "acompanhamento" ? "violet" : "yellow"}>
+            <p className="text-sm text-muted-foreground">
               {active.length} {active.length === 1 ? "paciente ativo" : "pacientes ativos"}
               {all.length > active.length ? `, ${all.length - active.length} encerrados` : ""}
             </p>
@@ -415,7 +413,7 @@ export default function PlanosPage() {
                 );
               })}
             </ul>
-          </section>
+          </Panel>
         );
       })}
 

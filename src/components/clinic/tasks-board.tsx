@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Panel, type PanelTone } from "./panel";
 import { SETUP_HINT, isMissingSchema, selectClass } from "./shared";
 
 type TaskStatus = "todo" | "doing" | "done";
@@ -19,10 +20,10 @@ interface Task {
   done_at: string | null;
 }
 
-const COLUMNS: { status: TaskStatus; title: string }[] = [
-  { status: "todo", title: "A fazer" },
-  { status: "doing", title: "Em andamento" },
-  { status: "done", title: "Concluídas" },
+const COLUMNS: { status: TaskStatus; title: string; tone: PanelTone }[] = [
+  { status: "todo", title: "Tarefas a fazer", tone: "blue" },
+  { status: "doing", title: "Em andamento", tone: "yellow" },
+  { status: "done", title: "Concluídas", tone: "red" },
 ];
 
 /** Finished tasks stay visible for a week, then drop off the board. */
@@ -114,11 +115,8 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
         {COLUMNS.map((col) => {
           const list = tasks.filter((t) => t.status === col.status);
           return (
-            <section key={col.status} className="rounded-xl border border-border bg-card p-4">
-              <h3 className="text-sm font-semibold text-foreground">
-                {col.title} ({list.length})
-              </h3>
-              <ul className="mt-3 grid gap-2">
+            <Panel key={col.status} title={`${col.title} (${list.length})`} tone={col.tone}>
+              <ul className="grid gap-2">
                 {list.length === 0 && (
                   <li className="text-sm text-muted-foreground">Nenhuma tarefa.</li>
                 )}
@@ -172,7 +170,7 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Panel>
           );
         })}
       </div>

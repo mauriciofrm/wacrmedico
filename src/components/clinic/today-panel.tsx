@@ -9,6 +9,8 @@ import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/agenda/slots";
 import { STATUS_LABEL, type Appointment } from "@/components/agenda/types";
+import { cn } from "@/lib/utils";
+import { Panel, panelLinkClass } from "./panel";
 import { CLINIC_TZ, brDate, brl, clinicToday } from "./shared";
 
 interface DueCharge {
@@ -26,13 +28,18 @@ interface Routine {
 
 const linkClass = "text-sm text-primary underline-offset-2 hover:underline";
 
+interface TodayPanelProps {
+  /** The routine summary is redundant on the Rotina page itself. */
+  showRoutine?: boolean;
+}
+
 /**
  * The clinic's day at a glance, on top of the dashboard: today's
  * appointments, what is waiting on someone, and the routine progress.
  * Renders nothing when the clinic tables are not there yet, so the
  * dashboard keeps working on a database that skipped those migrations.
  */
-export function TodayPanel() {
+export function TodayPanel({ showRoutine = true }: TodayPanelProps) {
   const supabase = createClient();
   const { accountId } = useAuth();
   const canEdit = useCan("send-messages");
@@ -143,50 +150,84 @@ export function TodayPanel() {
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-      <section className="rounded-xl border border-border bg-card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-foreground">Agenda de hoje</h2>
-          <Link href="/agenda" className={linkClass}>
+      <Panel
+        title="Agenda de hoje"
+        tone="green"
+        action={
+          <Link href="/agenda" className={panelLinkClass}>
             Abrir agenda
           </Link>
-        </div>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+        }
+      >
+        <p className="text-sm text-muted-foreground">
           {appointments.length === 0
             ? "Nenhuma consulta marcada para hoje."
             : `${appointments.length} ${appointments.length === 1 ? "consulta" : "consultas"}, ${appointments.filter((a) => a.status === "done").length} já realizadas`}
         </p>
         {appointments.length > 0 && (
-          <ul className="mt-3 divide-y divide-border">
+          <ul className="mt-3 grid gap-2">
             {appointments.map((a) => {
               const time = utcToZoned(a.starts_at, CLINIC_TZ).time;
               const open = a.status === "scheduled" || a.status === "confirmed";
+              const done = a.status === "done";
               return (
-                <li key={a.id} className="flex items-center gap-3 py-2">
+                <li
+                  key={a.id}
+                  className={cn(
+                    "flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2.5",
+                    done
+                      ? "border-emerald-500/40 bg-emerald-500/10"
+                      : a.status === "no_show"
+                        ? "border-red-500/40 bg-red-500/10"
+                        : "border-border",
+                  )}
+                >
                   <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-foreground">
                     {time}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-foreground">{a.patient_name}</span>
+                    <span className="block truncate text-sm font-medium text-foreground">
+                      {a.patient_name}
+                    </span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {[a.location, a.visit_type, STATUS_LABEL[a.status]].filter(Boolean).join(" · ")}
+                      {[
+                        a.visit_type,
+                        a.location && a.location !== a.visit_type ? a.location : null,
+                        a.on_plan ? "Plano de acompanhamento" : "Individual",
+                        a.price != null ? brl(Number(a.price)) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </span>
-                  {canEdit && open && (
-                    <Button variant="outline" size="sm" onClick={() => markDone(a)}>
-                      Marcar realizada
+                  {canEdit && open ? (
+                    <Button size="sm" onClick={() => markDone(a)}>
+                      Marcar como realizada
                     </Button>
+                  ) : (
+                    <span
+                      className={cn(
+                        "shrink-0 text-xs font-semibold",
+                        done
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : a.status === "no_show"
+                            ? "text-red-600"
+                            : "text-muted-foreground",
+                      )}
+                    >
+                      {STATUS_LABEL[a.status]}
+                    </span>
                   )}
                 </li>
               );
             })}
           </ul>
         )}
-      </section>
+      </Panel>
 
       <div className="grid content-start gap-4">
-        <section className="rounded-xl border border-border bg-card p-4">
-          <h2 className="text-base font-semibold text-foreground">Pendências</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+        <Panel title={`Pendências (${pendingCount})`} tone="red">
+          <p className="text-sm text-muted-foreground">
             {pendingCount === 0
               ? "Nada pendente agora."
               : `${reminders.length} ${reminders.length === 1 ? "lembrete" : "lembretes"} para enviar, ${charges.length} ${charges.length === 1 ? "cobrança vencida" : "cobranças vencidas"}`}
@@ -221,17 +262,19 @@ export function TodayPanel() {
               ))}
             </ul>
           )}
-        </section>
+        </Panel>
 
-        {routine && (
-          <section className="rounded-xl border border-border bg-card p-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-foreground">Rotina</h2>
-              <Link href="/rotina" className={linkClass}>
+        {showRoutine && routine && (
+          <Panel
+            title="Rotina"
+            tone="navy"
+            action={
+              <Link href="/rotina" className={panelLinkClass}>
                 Abrir rotina
               </Link>
-            </div>
-            <dl className="mt-2 grid gap-1 text-sm">
+            }
+          >
+            <dl className="grid gap-1 text-sm">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">Tarefas em aberto</dt>
                 <dd className="font-medium tabular-nums text-foreground">{routine.tasksOpen}</dd>
@@ -249,7 +292,7 @@ export function TodayPanel() {
                 </dd>
               </div>
             </dl>
-          </section>
+          </Panel>
         )}
       </div>
     </div>

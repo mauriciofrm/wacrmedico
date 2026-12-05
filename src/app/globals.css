@@ -252,3 +252,13 @@ html[data-theme="rose"] {
 .dark .wa-chat { background-color: #0b141a; }
 .dark .wa-in { background-color: #202c33; color: #e9edef; }
 .dark .wa-out { --primary: #005c4b; --primary-foreground: #e9edef; }
+
+/* Main menu on the clinic's navy. Re-points the surface tokens inside
+ * the sidebar only, so every row, divider and hover follows along. */
+.nav-dark {
+  --card: #051729;
+  --foreground: #f1f5f9;
+  --muted: #10304f;
+  --muted-foreground: #a9b8c8;
+  --border: #16314d;
+}

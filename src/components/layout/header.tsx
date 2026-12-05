@@ -23,6 +23,7 @@ const pageTitles: Record<string, string> = {
   "/agenda": "agenda",
   "/rotina": "rotina",
   "/planos": "planos",
+  "/resumo": "resumo",
   "/inbox": "inbox",
   "/notifications": "notifications",
   "/contacts": "contacts",

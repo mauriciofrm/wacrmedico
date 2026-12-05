@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Panel, type PanelTone } from "./panel";
 import { SETUP_HINT, clinicToday, isMissingSchema } from "./shared";
 
 interface Item {
@@ -18,10 +19,11 @@ interface Item {
 interface ChecklistCardProps {
   list: "medica" | "secretaria";
   title: string;
+  tone?: PanelTone;
   canEdit: boolean;
 }
 
-export function ChecklistCard({ list, title, canEdit }: ChecklistCardProps) {
+export function ChecklistCard({ list, title, tone = "navy", canEdit }: ChecklistCardProps) {
   const supabase = createClient();
   const { accountId } = useAuth();
   const [day] = useState(clinicToday);
@@ -106,13 +108,12 @@ export function ChecklistCard({ list, title, canEdit }: ChecklistCardProps) {
   const doneCount = items.filter((i) => done.has(i.id)).length;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+    <Panel title={title} tone={tone}>
       {missing ? (
-        <p className="mt-2 text-sm text-muted-foreground">{SETUP_HINT}</p>
+        <p className="text-sm text-muted-foreground">{SETUP_HINT}</p>
       ) : (
         <>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {doneCount} de {items.length} concluídas hoje
           </p>
           <div
@@ -123,7 +124,7 @@ export function ChecklistCard({ list, title, canEdit }: ChecklistCardProps) {
             aria-valuenow={doneCount}
           >
             <div
-              className="h-full bg-primary"
+              className="h-full bg-emerald-500"
               style={{ width: items.length ? `${(doneCount / items.length) * 100}%` : "0%" }}
             />
           </div>
@@ -199,6 +200,6 @@ export function ChecklistCard({ list, title, canEdit }: ChecklistCardProps) {
           )}
         </>
       )}
-    </section>
+    </Panel>
   );
 }

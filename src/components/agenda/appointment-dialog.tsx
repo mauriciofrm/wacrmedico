@@ -26,7 +26,8 @@ import {
 import {
   APPOINTMENT_STATUSES,
   STATUS_LABEL,
-  VISIT_TYPES,
+  MODALITIES,
+  modalityForLocation,
   type Appointment,
   type AppointmentStatus,
 } from "./types";
@@ -104,7 +105,11 @@ export function AppointmentDialog({
       setLocation(appointment.location ?? "");
       setStatus(appointment.status);
       setNotes(appointment.notes ?? "");
-      setVisitType(appointment.visit_type ?? "");
+      setVisitType(
+        MODALITIES.includes(appointment.visit_type as (typeof MODALITIES)[number])
+          ? (appointment.visit_type as string)
+          : modalityForLocation(appointment.location),
+      );
       setPrice(appointment.price != null ? String(appointment.price) : "");
       setOnPlan(Boolean(appointment.on_plan));
     } else {
@@ -116,7 +121,7 @@ export function AppointmentDialog({
       setLocation(defaultLocation);
       setStatus("scheduled");
       setNotes("");
-      setVisitType("");
+      setVisitType(modalityForLocation(defaultLocation));
       setPrice("");
       setOnPlan(false);
     }
@@ -344,12 +349,15 @@ export function AppointmentDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
-              <Label htmlFor="ag-location">Atendimento</Label>
+              <Label htmlFor="ag-location">Local</Label>
               <select
                 id="ag-location"
                 value={location}
                 disabled={!canEdit}
-                onChange={(e) => setLocation(e.target.value)}
+                onChange={(e) => {
+                  setLocation(e.target.value);
+                  if (e.target.value) setVisitType(modalityForLocation(e.target.value));
+                }}
                 className={selectClass}
               >
                 <option value="">Não informado</option>
@@ -381,19 +389,19 @@ export function AppointmentDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
               <Label htmlFor="ag-type">Tipo de consulta</Label>
-              <Input
+              <select
                 id="ag-type"
-                list="ag-type-options"
                 value={visitType}
                 disabled={!canEdit}
                 onChange={(e) => setVisitType(e.target.value)}
-                placeholder="Ex.: Retorno"
-              />
-              <datalist id="ag-type-options">
-                {VISIT_TYPES.map((v) => (
-                  <option key={v} value={v} />
+                className={selectClass}
+              >
+                {MODALITIES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
                 ))}
-              </datalist>
+              </select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="ag-price">Valor (R$)</Label>
@@ -408,16 +416,34 @@ export function AppointmentDialog({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-foreground">
-            <input
-              type="checkbox"
-              checked={onPlan}
-              disabled={!canEdit}
-              onChange={(e) => setOnPlan(e.target.checked)}
-              className="h-4 w-4 accent-primary"
-            />
-            Paciente de plano de acompanhamento
-          </label>
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-medium text-foreground">Atendimento é</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { value: false, label: "Individual" },
+                { value: true, label: "Plano de acompanhamento" },
+              ].map((opt) => (
+                <label
+                  key={opt.label}
+                  className={
+                    onPlan === opt.value
+                      ? "flex cursor-pointer items-center gap-2 rounded-lg border border-primary bg-primary/10 px-3 py-2 text-sm font-medium text-foreground"
+                      : "flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-foreground"
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="ag-plan"
+                    checked={onPlan === opt.value}
+                    disabled={!canEdit}
+                    onChange={() => setOnPlan(opt.value)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  {opt.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           <div className="grid gap-2">
             <Label htmlFor="ag-notes">Observações</Label>

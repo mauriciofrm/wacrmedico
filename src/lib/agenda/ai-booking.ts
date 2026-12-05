@@ -290,6 +290,17 @@ export async function bookFromAi(
     status: 'scheduled',
     source: 'ai',
   })
+  // Best-effort: the modality column arrived in migration 063, and a
+  // booking must not fail on a database that has not run it yet.
+  if (!error) {
+    await db
+      .from('appointments')
+      .update({ visit_type: location.toLowerCase() === 'online' ? 'Online' : 'Presencial' })
+      .eq('account_id', accountId)
+      .eq('starts_at', startsAt.toISOString())
+      .eq('source', 'ai')
+      .neq('status', 'cancelled')
+  }
   if (error) {
     // 23505 = unique violation → someone else took the slot first.
     if (error.code === '23505') return { ok: false, reason: 'unavailable' }
