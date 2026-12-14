@@ -44,6 +44,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
+import { PrescriptionsTab } from '@/components/contacts/prescriptions-tab';
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -465,12 +466,18 @@ export function ContactDetailView({
 
             {/* Tabs */}
             <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
-              <TabsList className="bg-muted/50 border-b border-border mx-4 mt-3">
+              <TabsList className="bg-muted/50 border-b border-border mx-4 mt-3 max-w-[calc(100%-2rem)] justify-start overflow-x-auto">
                 <TabsTrigger
                   value="details"
                   className="data-active:bg-muted data-active:text-primary text-muted-foreground"
                 >
                   {t('tabs.details')}
+                </TabsTrigger>
+                <TabsTrigger
+                  value="prescriptions"
+                  className="data-active:bg-muted data-active:text-primary text-muted-foreground"
+                >
+                  Receitas
                 </TabsTrigger>
                 <TabsTrigger
                   value="tags"
@@ -699,6 +706,18 @@ export function ContactDetailView({
                       {t('saveCustomFieldsBtn')}
                     </Button>
                   </div>
+                )}
+              </TabsContent>
+
+              {/* Prescriptions Tab */}
+              <TabsContent value="prescriptions" className="flex-1 overflow-y-auto px-4 py-3">
+                {contactId && (
+                  <PrescriptionsTab
+                    key={contactId}
+                    contactId={contactId}
+                    contactName={contact?.name ?? ''}
+                    accountId={accountId ?? null}
+                  />
                 )}
               </TabsContent>
 

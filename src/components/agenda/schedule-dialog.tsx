@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
   brazilHolidays,
+  followupToRow,
   isTime,
   settingsToRow,
   toMinutes,
@@ -119,13 +120,32 @@ export function ScheduleDialog({
       ]),
     );
     setSaving(true);
-    const { error } = await supabase
+    const row: Record<string, unknown> = {
+      account_id: accountId,
+      ...settingsToRow({ ...draft, weekly, locations }),
+    };
+    let { error } = await supabase
       .from("agenda_settings")
-      .upsert(
-        { account_id: accountId, ...settingsToRow({ ...draft, weekly, locations }) },
-        { onConflict: "account_id" },
-      );
+      .upsert(row, { onConflict: "account_id" });
+    // A database that has not run pos-consulta-receitas.sql yet lacks
+    // the follow-up columns: save everything else instead of nothing.
+    let followupSkipped = false;
+    if (error?.code === "PGRST204") {
+      for (const key of Object.keys(followupToRow(draft))) delete row[key];
+      ({ error } = await supabase
+        .from("agenda_settings")
+        .upsert(row, { onConflict: "account_id" }));
+      followupSkipped = !error;
+    }
     setSaving(false);
+    if (followupSkipped && (draft.followupEnabled || draft.reviewLink.trim())) {
+      toast.warning(
+        "Horários salvos, mas o pós-consulta não. Falta executar o arquivo pos-consulta-receitas.sql no SQL Editor do Supabase.",
+      );
+      onOpenChange(false);
+      onSaved();
+      return;
+    }
     if (error) {
       toast.error(
         error.code === "PGRST204"
@@ -394,6 +414,75 @@ export function ScheduleDialog({
                   mensagem do paciente. Fora desse prazo o lembrete precisa de um modelo
                   aprovado, com três variáveis no texto: nome, data e horário. Sem modelo,
                   o lembrete aparece como pendência no Painel para a equipe enviar.
+                </p>
+              </div>
+            )}
+          </section>
+
+          <section className="grid gap-3 border-t border-border pt-4">
+            <label className="flex items-start gap-3">
+              <Switch
+                className="mt-0.5"
+                checked={draft.followupEnabled}
+                onCheckedChange={(v) =>
+                  setDraft((d) => ({ ...d, followupEnabled: Boolean(v) }))
+                }
+              />
+              <span>
+                <span className="block text-sm text-foreground">
+                  Perguntar como foi a consulta pelo WhatsApp
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Depois que a consulta é marcada como realizada, o agente de IA pergunta
+                  como foi o atendimento. Se o paciente gostou, o agente envia o link de
+                  avaliação e convida para marcar o retorno. Se não gostou, a conversa vai
+                  para a equipe. Cada paciente recebe no máximo uma pergunta a cada 30 dias.
+                </span>
+              </span>
+            </label>
+            {draft.followupEnabled && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="ag-fu-hours">Quantas horas depois da consulta</Label>
+                  <Input
+                    id="ag-fu-hours"
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={draft.followupHoursAfter}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        followupHoursAfter: Math.min(24, Math.max(1, Number(e.target.value) || 1)),
+                      }))
+                    }
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="ag-fu-tpl">Nome do modelo aprovado na Meta (opcional)</Label>
+                  <Input
+                    id="ag-fu-tpl"
+                    value={draft.followupTemplateName}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, followupTemplateName: e.target.value }))
+                    }
+                    placeholder="Ex.: pos_consulta"
+                  />
+                </div>
+                <div className="grid gap-2 sm:col-span-2">
+                  <Label htmlFor="ag-fu-link">Link de avaliação no Google (opcional)</Label>
+                  <Input
+                    id="ag-fu-link"
+                    type="url"
+                    value={draft.reviewLink}
+                    onChange={(e) => setDraft((d) => ({ ...d, reviewLink: e.target.value }))}
+                    placeholder="https://g.page/r/.../review"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Fora das 24 horas desde a última mensagem do paciente, a pergunta precisa
+                  de um modelo aprovado com uma variável no texto: o nome. Sem modelo, ela
+                  só sai para quem conversou com o consultório nas últimas 24 horas.
                 </p>
               </div>
             )}

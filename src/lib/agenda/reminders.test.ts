@@ -47,6 +47,7 @@ describe('buildAgendaPrompt', () => {
     free: [{ day: '2026-12-07', times: ['09:00'], location: '' }],
     upcoming: ['segunda-feira, 07/12/2026 às 09:00'],
     pendingConfirmation: { id: 'a1', label: 'segunda-feira, 07/12/2026 às 09:00' },
+    pendingFeedback: null,
     now: new Date('2026-12-04T15:00:00Z'),
   }
 

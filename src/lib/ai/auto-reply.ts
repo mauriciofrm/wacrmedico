@@ -16,6 +16,9 @@ import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import {
   ATTENDANCE_CONFIRMED_TEXT,
   BOOKING_UNAVAILABLE_TEXT,
+  FEEDBACK_THANKS_TEXT,
+  recordFeedbackFromAi,
+  withReviewLink,
   bookFromAi,
   confirmFromAi,
   bookingConfirmationText,
@@ -175,7 +178,9 @@ export async function dispatchInboundToAiReply(
     // A reply that was nothing but the marker still has something to
     // say once the booking is recorded below.
     const confirming = parsed.confirm && !!agenda?.pendingConfirmation
-    const bookingOnly = !text && !!agenda && (!!parsed.booking || confirming)
+    const feedback = agenda?.pendingFeedback ? parsed.feedback : null
+    const bookingOnly =
+      !text && !!agenda && (!!parsed.booking || confirming || feedback === 'positive')
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -191,7 +196,13 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
-    if (handoff || (!text && !bookingOnly)) {
+    // A complaint is recorded before the handoff below, so the team
+    // sees it on the appointment even though the bot steps aside.
+    if (feedback === 'negative' && agenda?.pendingFeedback) {
+      await recordFeedbackFromAi(db, accountId, agenda.pendingFeedback.id, 'negative')
+    }
+
+    if (handoff || feedback === 'negative' || (!text && !bookingOnly)) {
       // The model can't (or shouldn't) answer — stop auto-replying on
       // this thread and hand it to a human. We (a) pause the bot here
       // (sticky until re-enabled), (b) route the conversation to the
@@ -225,7 +236,7 @@ export async function dispatchInboundToAiReply(
           userId: configOwnerUserId,
           conversationId,
           contactId,
-          text: handoff && text ? text : HANDOFF_NOTICE_TEXT,
+          text: (handoff || feedback === 'negative') && text ? text : HANDOFF_NOTICE_TEXT,
           aiGenerated: true,
         })
       } catch (err) {
@@ -269,6 +280,10 @@ export async function dispatchInboundToAiReply(
     if (confirming && agenda?.pendingConfirmation) {
       await confirmFromAi(db, accountId, agenda.pendingConfirmation.id)
       if (!text && !parsed.booking) text = ATTENDANCE_CONFIRMED_TEXT
+    }
+    if (feedback === 'positive' && agenda?.pendingFeedback) {
+      await recordFeedbackFromAi(db, accountId, agenda.pendingFeedback.id, 'positive')
+      text = withReviewLink(text || FEEDBACK_THANKS_TEXT, agenda.settings.reviewLink)
     }
     if (parsed.booking && agenda) {
       const outcome = await bookFromAi(db, {

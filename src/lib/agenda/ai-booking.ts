@@ -28,6 +28,11 @@ const BOOKING_RE = /\[\[\s*AGENDAR\s*\|([^\]]*)\]\]/i
 const BOOKING_RE_ALL = /\[\[\s*AGENDAR\s*\|[^\]]*\]\]/gi
 /** `[[CONFIRMAR]]` — the patient confirmed their upcoming appointment. */
 const CONFIRM_RE_ALL = /\[\[\s*CONFIRMAR\s*\]\]/gi
+/** `[[AVALIOU|positiva]]` / `[[AVALIOU|negativa]]` — answer to the post-visit question. */
+const FEEDBACK_RE = /\[\[\s*AVALIOU\s*\|\s*(positiva|negativa)\s*\]\]/i
+const FEEDBACK_RE_ALL = /\[\[\s*AVALIOU\s*(\|[^\]]*)?\]\]/gi
+/** How long after the question an answer still counts as feedback. */
+const FEEDBACK_WAIT_MS = 72 * 3_600_000
 
 const WEEKDAYS = [
   'domingo',
@@ -46,6 +51,8 @@ export interface AgendaForAi {
   upcoming: string[]
   /** Next appointment of this patient still waiting for a confirmation. */
   pendingConfirmation: { id: string; label: string } | null
+  /** Past appointment whose "how did it go?" question awaits an answer. */
+  pendingFeedback: { id: string; label: string } | null
   now: Date
 }
 
@@ -77,14 +84,22 @@ export async function loadAgendaForAi(
     .select('*')
     .eq('account_id', accountId)
     .maybeSingle()
-  if (!row || (!row.ai_booking_enabled && !row.reminder_enabled)) return null
+  if (!row || (!row.ai_booking_enabled && !row.reminder_enabled && !row.followup_enabled)) {
+    return null
+  }
   const settings = settingsFromRow(row)
 
   const today = utcToZoned(now, settings.timezone).day
   const lastDay = addDays(today, settings.aiDaysAhead)
   const rangeEnd = zonedToUtc(addDays(lastDay, 1), '00:00', settings.timezone)
 
-  const [{ data: overrides }, { data: booked }, { data: mine }, { data: blocked }] = await Promise.all([
+  const [
+    { data: overrides },
+    { data: booked },
+    { data: mine },
+    { data: blocked },
+    { data: asked },
+  ] = await Promise.all([
     db
       .from('agenda_day_overrides')
       .select('day, is_open, start_time, end_time, reason')
@@ -116,6 +131,18 @@ export async function loadAgendaForAi(
       .eq('account_id', accountId)
       .gte('starts_at', now.toISOString())
       .lt('starts_at', rangeEnd.toISOString()),
+    // The post-visit question still waiting for this patient's answer.
+    // Columns from migration 064; without it this is an error with
+    // null data, i.e. "nothing asked".
+    db
+      .from('appointments')
+      .select('id, starts_at, location')
+      .eq('account_id', accountId)
+      .eq('contact_id', contactId)
+      .eq('followup_status', 'sent')
+      .gt('followup_sent_at', new Date(now.getTime() - FEEDBACK_WAIT_MS).toISOString())
+      .order('followup_sent_at', { ascending: false })
+      .limit(1),
   ])
 
   const free = freeSlots({
@@ -145,13 +172,15 @@ export async function loadAgendaForAi(
     free,
     upcoming,
     pendingConfirmation: waiting ? { id: waiting.id as string, label: label(waiting) } : null,
+    pendingFeedback:
+      asked && asked.length > 0 ? { id: asked[0].id as string, label: label(asked[0]) } : null,
     now,
   }
 }
 
 /** The system-prompt section that teaches the bot the agenda. */
 export function buildAgendaPrompt(agenda: AgendaForAi): string {
-  const { settings, free, upcoming, pendingConfirmation, now } = agenda
+  const { settings, free, upcoming, pendingConfirmation, pendingFeedback, now } = agenda
   const z = utcToZoned(now, settings.timezone)
   const lines: string[] = [
     settings.aiBookingEnabled
@@ -170,6 +199,25 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
   if (pendingConfirmation) {
     lines.push(
       `The appointment on ${pendingConfirmation.label} is waiting for the patient to confirm attendance (a reminder may have just been sent). If the patient confirms they will attend — "sim", "confirmo", "estarei lá" and similar — thank them in one short sentence and add, on its own last line, exactly: [[CONFIRMAR]]. If they say they cannot attend or ask for another date, reply with exactly [[HANDOFF]].`,
+    )
+  }
+
+  if (pendingFeedback) {
+    const review = settings.reviewLink.trim()
+    lines.push(
+      `POST-VISIT FEEDBACK — a message was sent asking how the patient's appointment on ${pendingFeedback.label} went, and the answer is expected now. When the patient answers that question:`,
+      `- Satisfied (liked it, it went well, praise): thank them warmly in one or two short sentences${
+        review
+          ? `, invite them to leave a review on Google using exactly this link: ${review}`
+          : ''
+      }${
+        settings.aiBookingEnabled
+          ? ', then ask whether they would like to leave the return visit already booked (offer slots only if they say yes)'
+          : ', then say the team can book the return visit whenever they wish'
+      }. Add, on its own last line, exactly: [[AVALIOU|positiva]]`,
+      '- Dissatisfied, lukewarm, or reporting any problem: thank them for the honesty in one sentence, say the comment will be passed on to the doctor, do NOT mention reviews or Google, and end with these two lines exactly: [[AVALIOU|negativa]] and [[HANDOFF]]',
+      '- Never comment on symptoms, medication, diagnosis or anything clinical. If the answer is about how they feel clinically, or shows distress, reply with exactly [[HANDOFF]].',
+      '- Emit [[AVALIOU|...]] only once, for the answer to that question. If the patient writes about something else, just help with that.',
     )
   }
 
@@ -211,23 +259,29 @@ export function parseBooking(raw: string): {
   booking: BookingRequest | null
   /** The model signalled that the patient confirmed attendance. */
   confirm: boolean
+  /** The model classified the patient's answer to the post-visit question. */
+  feedback: 'positive' | 'negative' | null
 } {
   const match = raw.match(BOOKING_RE)
   const confirm = CONFIRM_RE_ALL.test(raw)
   CONFIRM_RE_ALL.lastIndex = 0
+  const fb = raw.match(FEEDBACK_RE)
+  const feedback = fb ? (fb[1].toLowerCase() === 'positiva' ? 'positive' : 'negative') : null
   const text = raw
     .replace(BOOKING_RE_ALL, '')
     .replace(CONFIRM_RE_ALL, '')
+    .replace(FEEDBACK_RE_ALL, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-  if (!match) return { text, booking: null, confirm }
+  if (!match) return { text, booking: null, confirm, feedback }
   const [day, time, location, ...nameParts] = match[1].split('|').map((p) => p.trim())
   const patientName = nameParts.join(' ').trim()
-  if (!isDate(day) || !isTime(time)) return { text, booking: null, confirm }
+  if (!isDate(day) || !isTime(time)) return { text, booking: null, confirm, feedback }
   return {
     text,
     booking: { day, time, location: location ?? '', patientName },
     confirm,
+    feedback,
   }
 }
 
@@ -336,6 +390,33 @@ export async function confirmFromAi(
     .eq('status', 'scheduled')
   if (error) console.error('[agenda] AI confirmation failed:', error)
 }
+
+/** Store what the patient answered to the post-visit question. */
+export async function recordFeedbackFromAi(
+  db: SupabaseClient,
+  accountId: string,
+  appointmentId: string,
+  feedback: 'positive' | 'negative',
+): Promise<void> {
+  const { error } = await db
+    .from('appointments')
+    .update({ followup_status: feedback })
+    .eq('id', appointmentId)
+    .eq('account_id', accountId)
+    .eq('followup_status', 'sent')
+  if (error) console.error('[agenda] AI feedback record failed:', error)
+}
+
+/** Guarantee the review link reaches a satisfied patient even when the
+ *  model left it out or mangled it. */
+export function withReviewLink(text: string, reviewLink: string): string {
+  const link = reviewLink.trim()
+  if (!link || text.includes(link)) return text
+  const invite = `Se puder, deixe a sua avaliação no Google: ${link}`
+  return text ? `${text}\n\n${invite}` : invite
+}
+
+export const FEEDBACK_THANKS_TEXT = 'Obrigada por contar como foi. Ficamos felizes em saber!'
 
 export const BOOKING_UNAVAILABLE_TEXT =
   'Esse horário acabou de ficar indisponível. Posso te passar outras opções de dia e horário?'

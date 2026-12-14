@@ -20,6 +20,12 @@ export async function register() {
     } catch (err) {
       console.error('[agenda] reminder pass failed:', err)
     }
+    try {
+      const { runPostVisitFollowups } = await import('@/lib/agenda/followups')
+      await runPostVisitFollowups()
+    } catch (err) {
+      console.error('[agenda] follow-up pass failed:', err)
+    }
   }
   g.__agendaReminderTimer = setInterval(tick, REMINDER_INTERVAL_MS)
   setTimeout(tick, FIRST_RUN_DELAY_MS)

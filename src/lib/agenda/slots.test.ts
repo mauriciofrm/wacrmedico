@@ -94,6 +94,7 @@ describe('parseBooking', () => {
       text: 'Temos horário na quinta às 14:00.',
       booking: null,
       confirm: false,
+      feedback: null,
     })
   })
 })

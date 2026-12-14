@@ -67,6 +67,18 @@ const PAGE_SIZE = 25;
 
 interface ContactWithTags extends Contact {
   tags?: Tag[];
+  /** Most recent past appointment that was not cancelled or missed. */
+  last_visit_at?: string | null;
+  last_visit_days?: number | null;
+}
+
+function agoLabel(days: number): string {
+  if (days <= 0) return 'hoje';
+  if (days === 1) return 'ontem';
+  if (days < 60) return `há ${days} dias`;
+  const months = Math.floor(days / 30);
+  if (months < 24) return `há ${months} meses`;
+  return `há ${Math.floor(days / 365)} anos`;
 }
 
 export default function ContactsPage() {
@@ -218,8 +230,30 @@ export default function ContactsPage() {
       tagsByContact[ct.contact_id].push(ct.tag_id);
     });
 
+    // Last appointment each patient actually had. A database without
+    // the agenda tables just yields no rows.
+    const nowMs = Date.now();
+    const { data: visits } = await supabase
+      .from('appointments')
+      .select('contact_id, starts_at')
+      .in('contact_id', contactIds)
+      .in('status', ['scheduled', 'confirmed', 'done'])
+      .lt('starts_at', new Date(nowMs).toISOString())
+      .order('starts_at', { ascending: false })
+      .limit(1000);
+    if (seq !== fetchSeq.current) return; // superseded by a newer fetch
+    const lastVisit: Record<string, string> = {};
+    visits?.forEach((v) => {
+      const id = v.contact_id as string | null;
+      if (id && !lastVisit[id]) lastVisit[id] = v.starts_at as string;
+    });
+
     const enriched: ContactWithTags[] = contactRows.map((c) => ({
       ...c,
+      last_visit_at: lastVisit[c.id] ?? null,
+      last_visit_days: lastVisit[c.id]
+        ? Math.floor((nowMs - new Date(lastVisit[c.id]).getTime()) / 86_400_000)
+        : null,
       tags: (tagsByContact[c.id] ?? [])
         .map((tid) => tagsMap[tid])
         .filter(Boolean),
@@ -563,6 +597,7 @@ export default function ContactsPage() {
               </TableHead>
               <TableHead className="text-muted-foreground">{t('tableColumns.name')}</TableHead>
               <TableHead className="text-muted-foreground">{t('tableColumns.phone')}</TableHead>
+              <TableHead className="text-muted-foreground hidden sm:table-cell">Última consulta</TableHead>
               <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.email')}</TableHead>
               <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.company')}</TableHead>
               <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.tags')}</TableHead>
@@ -573,7 +608,7 @@ export default function ContactsPage() {
           <TableBody>
             {loading ? (
               <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
+                <TableCell colSpan={9} className="text-center py-12">
                   <div className="flex flex-col items-center gap-2">
                     <Loader2 className="size-6 animate-spin text-primary" />
                     <p className="text-sm text-muted-foreground">{t('loading')}</p>
@@ -582,7 +617,7 @@ export default function ContactsPage() {
               </TableRow>
             ) : contacts.length === 0 ? (
               <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
+                <TableCell colSpan={9} className="text-center py-12">
                   <div className="flex flex-col items-center gap-2">
                     <Users className="size-8 text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">
@@ -625,6 +660,20 @@ export default function ContactsPage() {
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {contact.phone}
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell text-sm">
+                    {contact.last_visit_at ? (
+                      <>
+                        <span className="text-foreground">
+                          {new Date(contact.last_visit_at).toLocaleDateString('pt-BR')}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {agoLabel(contact.last_visit_days ?? 0)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Sem consulta</span>
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
                     {contact.email || <span className="text-muted-foreground">-</span>}

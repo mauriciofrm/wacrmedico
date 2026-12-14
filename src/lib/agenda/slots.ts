@@ -33,6 +33,13 @@ export interface AgendaSettings {
   /** Approved Meta template used when the 24h window is closed; '' = none. */
   reminderTemplateName: string
   reminderTemplateLanguage: string
+  /** Ask how the visit went, some hours after it is marked done. */
+  followupEnabled: boolean
+  followupHoursAfter: number
+  /** Approved Meta template for the follow-up question; '' = none. */
+  followupTemplateName: string
+  /** Google review page offered to patients who liked the visit. */
+  reviewLink: string
 }
 
 export interface DayOverride {
@@ -76,6 +83,10 @@ export function defaultSettings(): AgendaSettings {
     reminderHoursBefore: 24,
     reminderTemplateName: '',
     reminderTemplateLanguage: 'pt_BR',
+    followupEnabled: false,
+    followupHoursAfter: 2,
+    followupTemplateName: '',
+    reviewLink: '',
   }
 }
 
@@ -134,6 +145,11 @@ export function settingsFromRow(
       typeof row.reminder_template_language === 'string' && row.reminder_template_language
         ? row.reminder_template_language
         : base.reminderTemplateLanguage,
+    followupEnabled: Boolean(row.followup_enabled),
+    followupHoursAfter: num(row.followup_hours_after, base.followupHoursAfter),
+    followupTemplateName:
+      typeof row.followup_template_name === 'string' ? row.followup_template_name : '',
+    reviewLink: typeof row.review_link === 'string' ? row.review_link : '',
   }
 }
 
@@ -150,6 +166,18 @@ export function settingsToRow(s: AgendaSettings) {
     reminder_hours_before: s.reminderHoursBefore,
     reminder_template_name: s.reminderTemplateName.trim() || null,
     reminder_template_language: s.reminderTemplateLanguage.trim() || 'pt_BR',
+    ...followupToRow(s),
+  }
+}
+
+/** The columns added by migration 064, kept apart so a database that
+ *  has not run it yet can still save the rest of the settings. */
+export function followupToRow(s: AgendaSettings) {
+  return {
+    followup_enabled: s.followupEnabled,
+    followup_hours_after: s.followupHoursAfter,
+    followup_template_name: s.followupTemplateName.trim() || null,
+    review_link: s.reviewLink.trim() || null,
   }
 }
 
