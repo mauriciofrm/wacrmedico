@@ -214,8 +214,15 @@ export function AppointmentDialog({
       return;
     }
     toast.success(appointment ? "Consulta atualizada." : "Consulta agendada.");
+    syncGoogle();
     onOpenChange(false);
     onSaved();
+  }
+
+  /** Push the change to Google Calendar right away (no-op when the
+   *  link is off); the timer would get there a few minutes later. */
+  function syncGoogle() {
+    void fetch("/api/agenda/google/sync", { method: "POST" }).catch(() => {});
   }
 
   async function cancelAppointment() {
@@ -231,6 +238,7 @@ export function AppointmentDialog({
       return;
     }
     toast.success("Consulta cancelada. O horário voltou a ficar livre.");
+    syncGoogle();
     onOpenChange(false);
     onSaved();
   }

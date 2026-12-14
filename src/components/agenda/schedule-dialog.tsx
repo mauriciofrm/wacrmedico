@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { GoogleCalendarSection } from "./google-calendar-section";
 import {
   brazilHolidays,
   followupToRow,
@@ -487,6 +488,8 @@ export function ScheduleDialog({
               </div>
             )}
           </section>
+
+          <GoogleCalendarSection open={open} onChanged={onSaved} />
 
           <section className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <p className="text-sm text-muted-foreground">

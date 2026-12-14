@@ -55,6 +55,16 @@ export interface BookedSlot {
   status: string
 }
 
+/** Reason given to slots closed by the Google Calendar link. */
+export const GOOGLE_BLOCK_PREFIX = 'Google Agenda'
+
+/** Whether a blocked slot was closed by the Google link rather than by
+ *  hand. Read from the reason so the Agenda screen also works on a
+ *  database that has no `source` column yet. */
+export function isGoogleBlockReason(reason: string | null | undefined): boolean {
+  return typeof reason === 'string' && reason.startsWith(GOOGLE_BLOCK_PREFIX)
+}
+
 export const DEFAULT_LOCATIONS = ['Contagem', 'Belo Horizonte', 'Online']
 
 function defaultDay(enabled: boolean): DayHours {

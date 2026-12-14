@@ -3,6 +3,7 @@
 
 const REMINDER_INTERVAL_MS = 10 * 60_000
 const FIRST_RUN_DELAY_MS = 60_000
+const GOOGLE_INTERVAL_MS = 5 * 60_000
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return
@@ -29,4 +30,17 @@ export async function register() {
   }
   g.__agendaReminderTimer = setInterval(tick, REMINDER_INTERVAL_MS)
   setTimeout(tick, FIRST_RUN_DELAY_MS)
+
+  // Google Calendar runs on its own, shorter beat: a block the doctor
+  // adds on her phone should close the slot here within minutes.
+  const googleTick = async () => {
+    try {
+      const { runGoogleCalendarSync } = await import('@/lib/agenda/google')
+      await runGoogleCalendarSync()
+    } catch (err) {
+      console.error('[agenda] Google Calendar pass failed:', err)
+    }
+  }
+  setInterval(googleTick, GOOGLE_INTERVAL_MS)
+  setTimeout(googleTick, FIRST_RUN_DELAY_MS + 30_000)
 }

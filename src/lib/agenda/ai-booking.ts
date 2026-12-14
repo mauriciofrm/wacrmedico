@@ -361,6 +361,10 @@ export async function bookFromAi(
     console.error('[agenda] AI booking insert failed:', error)
     return { ok: false, reason: 'error' }
   }
+  // Show it on the doctor's Google Calendar without waiting for the timer.
+  void import('./google')
+    .then((m) => m.syncGoogleCalendar(accountId))
+    .catch(() => {})
   return { ok: true, day: request.day, time: request.time, location }
 }
 

@@ -15,6 +15,7 @@ import { STATUS_LABEL, type Appointment } from "@/components/agenda/types";
 import {
   addDays,
   defaultSettings,
+  isGoogleBlockReason,
   resolveDay,
   settingsFromRow,
   slotTimesForDay,
@@ -508,10 +509,14 @@ export default function AgendaPage() {
                       {block.reason || "Bloqueado"}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      {block.reason ? "Compromisso pessoal · sem consultas" : "Sem consultas neste horário"}
+                      {isGoogleBlockReason(block.reason)
+                        ? "Compromisso na agenda do Google · sem consultas"
+                        : block.reason
+                          ? "Compromisso pessoal · sem consultas"
+                          : "Sem consultas neste horário"}
                     </span>
                   </span>
-                  {canEdit && (
+                  {canEdit && !isGoogleBlockReason(block.reason) && (
                     <Button
                       variant="ghost"
                       size="sm"
