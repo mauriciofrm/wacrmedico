@@ -28,6 +28,7 @@ import {
 } from '@/lib/whatsapp/waba-pairing'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { resolveVerifyTokenForSave } from '@/lib/whatsapp/verify-token'
+import { metaAppIdFor } from '@/lib/whatsapp/coexistence'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
 
@@ -204,6 +205,18 @@ export async function GET() {
     // the "connected but no messages arrive" state (issue #505). Never
     // fatal: the token may lack whatsapp_business_management and still
     // be fine for sending.
+    // Columns from migration 066, read apart so a database without it
+    // still answers: an error just means "connected the manual way".
+    const { data: onboardingRow } = await supabase
+      .from('whatsapp_config')
+      .select('coexistence, onboarded_via')
+      .eq('account_id', accountId)
+      .maybeSingle()
+    const onboarding = {
+      coexistence: onboardingRow?.coexistence === true,
+      onboarded_via: (onboardingRow?.onboarded_via as string | undefined) ?? 'manual',
+    }
+
     let wabaSubscription: {
       checked: boolean
       subscribed: boolean | null
@@ -213,7 +226,7 @@ export async function GET() {
     if (config.waba_id) {
       try {
         const subs = await getSubscribedApps({ wabaId: config.waba_id, accessToken })
-        const state = appSubscriptionState(subs, process.env.META_APP_ID)
+        const state = appSubscriptionState(subs, metaAppIdFor(onboarding.onboarded_via))
         wabaSubscription = {
           checked: true,
           subscribed: state.subscribed,
@@ -234,6 +247,8 @@ export async function GET() {
       connected: true,
       phone_info: phoneInfo,
       waba_subscription: wabaSubscription,
+      coexistence: onboarding.coexistence,
+      onboarded_via: onboarding.onboarded_via,
     })
   } catch (error) {
     console.error('Error in WhatsApp config GET:', error)
@@ -394,6 +409,30 @@ export async function POST(request: Request) {
       .select('id, registered_at, phone_number_id, verify_token')
       .eq('account_id', accountId)
       .maybeSingle()
+
+    // A number connected through Embedded Signup must not go through
+    // this form: the save below would /register it (logging the phone
+    // app out of a coexistence number) and re-subscribe the WABA with
+    // no webhook override, sending its messages to the Meta app's
+    // default address instead of here. Columns from migration 066 — an
+    // error means the row is a manual one.
+    const { data: signupRow } = await supabase
+      .from('whatsapp_config')
+      .select('onboarded_via')
+      .eq('account_id', accountId)
+      .maybeSingle()
+    if (
+      signupRow?.onboarded_via === 'embedded_signup' &&
+      existing?.phone_number_id === phone_number_id
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            'Este número foi conectado pelo cadastro da Meta. Para alterar, use "Conectar de novo" ou redefina a configuração.',
+        },
+        { status: 400 }
+      )
+    }
 
     // Encrypt sensitive tokens before storing
     let encryptedAccessToken: string

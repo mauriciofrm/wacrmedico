@@ -55,7 +55,12 @@ export function verifyMetaWebhookSignature(
   rawBody: string,
   signatureHeader: string | null,
 ): boolean {
-  const secrets = parseAppSecrets(process.env.META_APP_SECRET)
+  // META_ES_APP_SECRET belongs to the app used for Embedded Signup;
+  // numbers connected through it are signed with that app's secret.
+  const secrets = [
+    ...parseAppSecrets(process.env.META_APP_SECRET),
+    ...parseAppSecrets(process.env.META_ES_APP_SECRET),
+  ]
   if (secrets.length === 0) {
     console.error(
       '[webhook] META_APP_SECRET is not set — rejecting request. ' +

@@ -12,6 +12,7 @@ import {
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
+import { PHONE_REPLY_QUIET_MS } from '@/lib/whatsapp/coexistence'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import {
   ATTENDANCE_CONFIRMED_TEXT,
@@ -107,6 +108,11 @@ export async function dispatchInboundToAiReply(
     if (convErr || !conv) return
     if (conv.assigned_agent_id) return // a human owns this thread
     if (conv.ai_autoreply_disabled) return // handed off / turned off here
+    // Someone is answering this chat from the phone (coexistence): two
+    // voices in one conversation confuse the patient, so stay quiet
+    // for a while. The column is from migration 066; without it the
+    // query errors and `count` is null, i.e. nobody on the phone.
+    if (await answeredFromPhoneRecently(db, conversationId)) return
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
     if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
@@ -311,6 +317,26 @@ export async function dispatchInboundToAiReply(
     })
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
+  }
+}
+
+/** True when someone typed a reply to this chat on the phone within
+ *  the quiet window. Any failure reads as "no": this check must never
+ *  be the reason a patient goes unanswered. */
+async function answeredFromPhoneRecently(
+  db: ReturnType<typeof supabaseAdmin>,
+  conversationId: string,
+): Promise<boolean> {
+  try {
+    const { count } = await db
+      .from('messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('conversation_id', conversationId)
+      .eq('source', 'phone_app')
+      .gt('created_at', new Date(Date.now() - PHONE_REPLY_QUIET_MS).toISOString())
+    return typeof count === 'number' && count > 0
+  } catch {
+    return false
   }
 }
 

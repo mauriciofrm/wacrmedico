@@ -257,6 +257,15 @@ export async function registerPhoneNumber(
 export interface SubscribeWabaToAppArgs {
   wabaId: string
   accessToken: string
+  /**
+   * Send this WABA's webhooks to another URL than the app's default
+   * callback. Used when the Meta app also serves a different system:
+   * each WABA can then deliver to its own deployment. Meta verifies
+   * the URL with the usual GET handshake, presenting `verifyToken`.
+   * Covers messages, echoes, contact sync and history; account_update
+   * and template events still go to the app's default callback.
+   */
+  override?: { callbackUri: string; verifyToken: string }
 }
 
 /**
@@ -266,11 +275,97 @@ export interface SubscribeWabaToAppArgs {
 export async function subscribeWabaToApp(
   args: SubscribeWabaToAppArgs
 ): Promise<void> {
-  const { wabaId, accessToken } = args
+  const { wabaId, accessToken, override } = args
   const url = `${META_API_BASE}/${wabaId}/subscribed_apps`
   const response = await fetch(url, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(override ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: override
+      ? JSON.stringify({
+          override_callback_uri: override.callbackUri,
+          verify_token: override.verifyToken,
+        })
+      : undefined,
+  })
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+}
+
+// ============================================================
+// Embedded Signup / WhatsApp Business app coexistence
+// ============================================================
+
+export interface ExchangeSignupCodeArgs {
+  appId: string
+  appSecret: string
+  /** The code Embedded Signup hands the browser. Lives 5 minutes. */
+  code: string
+}
+
+/**
+ * Trade the Embedded Signup code for the customer's business token.
+ * No redirect_uri: the code came from the JS SDK popup.
+ */
+export async function exchangeSignupCode(args: ExchangeSignupCodeArgs): Promise<string> {
+  const qs = new URLSearchParams({
+    client_id: args.appId,
+    client_secret: args.appSecret,
+    code: args.code,
+  })
+  const response = await fetch(`${META_API_BASE}/oauth/access_token?${qs.toString()}`)
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+  const data = (await response.json()) as { access_token?: string }
+  if (!data.access_token) {
+    throw new MetaApiError('Meta returned no access token', { httpStatus: 502 })
+  }
+  return data.access_token
+}
+
+export interface PhonePlatformInfo {
+  /** True while the number is also in use on the WhatsApp Business app. */
+  isOnBizApp: boolean
+  platformType: string | null
+}
+
+export async function getPhonePlatformInfo(args: {
+  phoneNumberId: string
+  accessToken: string
+}): Promise<PhonePlatformInfo> {
+  const response = await fetch(
+    `${META_API_BASE}/${args.phoneNumberId}?fields=is_on_biz_app,platform_type`,
+    { headers: { Authorization: `Bearer ${args.accessToken}` } },
+  )
+  if (!response.ok) {
+    await throwMetaError(response, `Meta API error: ${response.status}`)
+  }
+  const data = (await response.json()) as { is_on_biz_app?: boolean; platform_type?: string }
+  return { isOnBizApp: data.is_on_biz_app === true, platformType: data.platform_type ?? null }
+}
+
+/**
+ * Ask the WhatsApp Business app to send what it holds: the contact
+ * list ('smb_app_state_sync') or the last 180 days of chats
+ * ('history'). Each can be requested once, within 24 hours of the
+ * onboarding, contacts first. The data arrives on the webhook.
+ */
+export async function requestBusinessAppSync(args: {
+  phoneNumberId: string
+  accessToken: string
+  syncType: 'smb_app_state_sync' | 'history'
+}): Promise<void> {
+  const response = await fetch(`${META_API_BASE}/${args.phoneNumberId}/smb_app_data`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${args.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ messaging_product: 'whatsapp', sync_type: args.syncType }),
   })
   if (!response.ok) {
     await throwMetaError(response, `Meta API error: ${response.status}`)

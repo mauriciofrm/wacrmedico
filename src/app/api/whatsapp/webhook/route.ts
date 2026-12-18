@@ -31,7 +31,27 @@ import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
-import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import {
+  applyMessageStatus,
+  applyPendingMessageStatuses,
+} from '@/lib/whatsapp/message-status-sync'
+import {
+  HISTORY_DECLINED_CODE,
+  echoIdentity,
+  historySender,
+  historyStatus,
+  historyText,
+  historyThreadIdentity,
+  isCoexistenceField,
+  isEchoControlType,
+  isHistorySkippedType,
+  isPlaceholderName,
+  stateSyncContact,
+  type CoexistenceField,
+  type EchoMessage,
+  type HistoryChunk,
+  type StateSyncItem,
+} from '@/lib/whatsapp/coexistence'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -339,6 +359,14 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
           },
           supabaseAdmin(),
         )
+        continue
+      }
+
+      // A number that is also in use on the WhatsApp Business app sends
+      // three more kinds of event: what staff typed on the phone, the
+      // phone's contacts, and its chat history.
+      if (isCoexistenceField(change.field)) {
+        await handleCoexistenceChange(change.field, change.value as unknown)
         continue
       }
 
@@ -1456,4 +1484,269 @@ async function findOrCreateConversation(
   }
 
   return { conversation: newConv, created: true }
+}
+
+// ============================================================
+// WhatsApp Business app coexistence
+// ============================================================
+
+interface CoexistenceValue {
+  metadata?: { display_phone_number?: string; phone_number_id?: string }
+  contacts?: Array<{ wa_id?: string; user_id?: string }>
+  message_echoes?: EchoMessage[]
+  state_sync?: StateSyncItem[]
+  history?: HistoryChunk[]
+}
+
+const MESSAGE_CONTENT_TYPES = new Set([
+  'text', 'image', 'document', 'audio', 'video',
+  'location', 'template', 'interactive',
+])
+
+/** Same mapping the inbound path uses for `messages.content_type`. */
+function storedContentType(type: string): string {
+  if (MESSAGE_CONTENT_TYPES.has(type)) return type
+  return type === 'sticker' ? 'image' : 'text'
+}
+
+async function handleCoexistenceChange(field: CoexistenceField, raw: unknown) {
+  const value = (raw ?? {}) as CoexistenceValue
+  const phoneNumberId = value.metadata?.phone_number_id
+  if (!phoneNumberId) return
+
+  const { data: configRows, error } = await supabaseAdmin()
+    .from('whatsapp_config')
+    .select('*')
+    .eq('phone_number_id', phoneNumberId)
+  if (error || !configRows || configRows.length !== 1) {
+    console.error(
+      `[webhook] ${field} for phone_number_id ${phoneNumberId} matched ${configRows?.length ?? 0} configs; skipped`,
+      error ?? '',
+    )
+    return
+  }
+  const config = configRows[0]
+
+  if (field === 'smb_message_echoes') {
+    await handleMessageEchoes(value, config)
+  } else if (field === 'smb_app_state_sync') {
+    await handleContactSync(value, config)
+  } else {
+    await handleHistory(value, config)
+  }
+}
+
+/**
+ * A message someone typed on the phone. It is stored as an agent
+ * message so the CRM thread matches what the patient saw; nothing is
+ * sent, no unread is added and no bot runs.
+ */
+async function handleMessageEchoes(
+  value: CoexistenceValue,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  config: any,
+) {
+  const echoes = value.message_echoes ?? []
+  if (echoes.length === 0) return
+  const accessToken = decrypt(config.access_token)
+  const accountId = config.account_id as string
+
+  for (let i = 0; i < echoes.length; i++) {
+    const echo = echoes[i]
+    if (!echo?.id || isEchoControlType(echo.type)) continue
+
+    const identity = echoIdentity(echo, value.contacts?.[i] ?? value.contacts?.[0])
+    if (!hasUsableIdentity(identity)) continue
+    const contactOutcome = await findOrCreateContact(accountId, config.user_id, identity)
+    if (!contactOutcome) continue
+    const convResult = await findOrCreateConversation(
+      accountId,
+      config.user_id,
+      contactOutcome.contact.id,
+    )
+    if (!convResult) continue
+    const conversation = convResult.conversation
+
+    const { contentText, mediaUrl, mediaType } = await parseMessageContent(
+      echo as unknown as WhatsAppMessage,
+      accessToken,
+      config.mirror_inbound_media !== false ? { accountId } : null,
+    )
+    const sentAt = metaTimestampToIso(echo.timestamp) ?? new Date().toISOString()
+
+    const { data: inserted, error: insertError } = await supabaseAdmin()
+      .from('messages')
+      .upsert(
+        {
+          conversation_id: conversation.id,
+          sender_type: 'agent',
+          content_type: storedContentType(echo.type),
+          content_text: contentText,
+          media_url: mediaUrl,
+          media_type: mediaType,
+          message_id: echo.id,
+          status: 'sent',
+          created_at: sentAt,
+        },
+        { onConflict: 'conversation_id,message_id', ignoreDuplicates: true },
+      )
+      .select('id')
+    if (insertError) {
+      console.error('[webhook] echo insert failed:', insertError)
+      continue
+    }
+    // A replay, or a message this CRM sent itself and already stored.
+    if (!inserted || inserted.length === 0) continue
+
+    // Best-effort: the column arrives with migration 066. It is what
+    // tells the AI agent a person is handling this chat on the phone.
+    await supabaseAdmin()
+      .from('messages')
+      .update({ source: 'phone_app' })
+      .eq('id', inserted[0].id)
+
+    await applyPendingMessageStatuses(supabaseAdmin(), accountId, echo.id)
+
+    await supabaseAdmin()
+      .from('conversations')
+      .update({
+        last_message_text: contentText || `[${echo.type}]`,
+        last_message_at: sentAt,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', conversation.id)
+
+    // Someone answering by hand outranks a running flow, exactly as
+    // when they answer from the inbox.
+    await supabaseAdmin()
+      .from('flow_runs')
+      .update({
+        status: 'paused_by_agent',
+        ended_at: new Date().toISOString(),
+        end_reason: 'agent_replied',
+      })
+      .eq('account_id', accountId)
+      .eq('contact_id', contactOutcome.contact.id)
+      .eq('status', 'active')
+  }
+}
+
+/**
+ * The phone's contact list. Names always improve a contact the CRM
+ * already has; new contacts are created only when the clinic asked to
+ * import the phone's data.
+ */
+async function handleContactSync(
+  value: CoexistenceValue,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  config: any,
+) {
+  const accountId = config.account_id as string
+  const mayCreate = config.coexistence_import === true
+  for (const item of value.state_sync ?? []) {
+    const entry = stateSyncContact(item)
+    if (!entry) continue
+    const existing = await findExistingContact(supabaseAdmin(), accountId, entry.phone)
+    if (existing) {
+      if (entry.name && isPlaceholderName(existing.name, entry.phone)) {
+        await supabaseAdmin()
+          .from('contacts')
+          .update({ name: entry.name, updated_at: new Date().toISOString() })
+          .eq('id', existing.id)
+      }
+      continue
+    }
+    if (!mayCreate) continue
+    const { error } = await supabaseAdmin().from('contacts').insert({
+      account_id: accountId,
+      user_id: config.user_id,
+      phone: entry.phone,
+      name: entry.name || entry.phone,
+    })
+    if (error && !isUniqueViolation(error)) {
+      console.error('[webhook] contact sync insert failed:', error.message)
+    }
+  }
+}
+
+/**
+ * Chats from before the number was connected. Stored with their
+ * original dates and direction; media comes only as a placeholder.
+ * Nothing here counts as unread or triggers a bot.
+ */
+async function handleHistory(
+  value: CoexistenceValue,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  config: any,
+) {
+  if (config.coexistence_import !== true) return
+  const accountId = config.account_id as string
+  const businessNumber = value.metadata?.display_phone_number ?? ''
+
+  for (const chunk of value.history ?? []) {
+    if (chunk.errors?.length) {
+      const declined = chunk.errors.some((e) => e.code === HISTORY_DECLINED_CODE)
+      console.warn(
+        declined
+          ? '[webhook] history import: the business chose not to share its chats'
+          : '[webhook] history import error:',
+        declined ? '' : chunk.errors,
+      )
+      continue
+    }
+    for (const thread of chunk.threads ?? []) {
+      const identity = historyThreadIdentity(thread)
+      if (!hasUsableIdentity(identity)) continue
+      const messages = (thread.messages ?? []).filter(
+        (m) => m?.id && m.timestamp && !isHistorySkippedType(m.type),
+      )
+      if (messages.length === 0) continue
+
+      const contactOutcome = await findOrCreateContact(accountId, config.user_id, identity)
+      if (!contactOutcome) continue
+      const convResult = await findOrCreateConversation(
+        accountId,
+        config.user_id,
+        contactOutcome.contact.id,
+      )
+      if (!convResult) continue
+      const conversation = convResult.conversation
+
+      const rows = messages.map((m) => {
+        const sender = historySender(m, businessNumber)
+        return {
+          conversation_id: conversation.id,
+          sender_type: sender,
+          content_type: 'text',
+          content_text: historyText(m),
+          message_id: m.id,
+          status: historyStatus(sender, m.history_context?.status),
+          created_at: metaTimestampToIso(m.timestamp) ?? new Date().toISOString(),
+        }
+      })
+      for (let i = 0; i < rows.length; i += 200) {
+        const { error } = await supabaseAdmin()
+          .from('messages')
+          .upsert(rows.slice(i, i + 200), {
+            onConflict: 'conversation_id,message_id',
+            ignoreDuplicates: true,
+          })
+        if (error) console.error('[webhook] history insert failed:', error.message)
+      }
+
+      // Chunks arrive in any order: only move the thread's summary
+      // forward, never back.
+      const latest = rows.reduce((a, b) => (a.created_at >= b.created_at ? a : b))
+      const current = conversation.last_message_at as string | null
+      if (!current || new Date(current).getTime() < new Date(latest.created_at).getTime()) {
+        await supabaseAdmin()
+          .from('conversations')
+          .update({
+            last_message_text: latest.content_text,
+            last_message_at: latest.created_at,
+          })
+          .eq('id', conversation.id)
+      }
+    }
+  }
 }

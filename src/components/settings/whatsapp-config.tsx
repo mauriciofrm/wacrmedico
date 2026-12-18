@@ -24,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Switch } from '@/components/ui/switch';
 import { SettingsPanelHead } from './settings-panel-head';
+import { WhatsAppEmbeddedSignup } from './whatsapp-embedded-signup';
 import {
   Accordion,
   AccordionItem,
@@ -90,6 +91,8 @@ export function WhatsAppConfig() {
   const [statusMeta, setStatusMeta] = useState<MetaErrorMeta | null>(null);
   const [saveFailure, setSaveFailure] = useState<MetaFailure | null>(null);
   const [wabaSubscription, setWabaSubscription] = useState<WabaSubscription | null>(null);
+  // The saved number also lives on the WhatsApp Business app.
+  const [coexistence, setCoexistence] = useState(false);
   // Guards against re-hydrating the form when the load effect below
   // re-runs for reasons unrelated to actually switching accounts —
   // e.g. Supabase's onAuthStateChange fires a token refresh (new
@@ -200,6 +203,7 @@ export function WhatsAppConfig() {
             setStatusMessage('');
             setStatusMeta(null);
             setWabaSubscription(payload.waba_subscription ?? null);
+            setCoexistence(payload.coexistence === true);
           } else {
             setConnectionStatus('disconnected');
             setResetReason(payload.needs_reset ? 'token_corrupted' : payload.reason === 'meta_api_error' ? 'meta_api_error' : null);
@@ -738,6 +742,13 @@ export function WhatsAppConfig() {
             )}
           </Alert>
         )}
+
+        <WhatsAppEmbeddedSignup
+          coexistence={coexistence}
+          onConnected={() => {
+            if (accountId) void fetchConfig(accountId);
+          }}
+        />
 
         {/* API Credentials */}
         <Card>

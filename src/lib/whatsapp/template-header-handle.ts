@@ -28,6 +28,9 @@ const unreachableMessage = () => t('headerUrlUnreachable')
 export async function ensureMediaHeaderHandle(
   payload: TemplatePayload,
   accessToken: string,
+  // The upload is app-scoped: a number connected through Embedded
+  // Signup holds a token of that app, not of the default one.
+  appIdOverride?: string,
 ): Promise<void> {
   const kind = payload.header_type
   if (!isMediaHeaderKind(kind)) return
@@ -36,7 +39,7 @@ export async function ensureMediaHeaderHandle(
 
   const spec = MEDIA_HEADER_SPECS[kind]
 
-  const appId = process.env.META_APP_ID
+  const appId = appIdOverride ?? process.env.META_APP_ID
   if (!appId) {
     throw new Error(t('metaAppIdRequired'))
   }
