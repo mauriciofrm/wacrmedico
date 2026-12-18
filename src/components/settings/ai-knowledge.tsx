@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Plus, Trash2, Pencil, RefreshCw, BookOpen } from 'lucide-react';
+import { Loader2, Plus, Trash2, Pencil, RefreshCw, BookOpen, MessagesSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -41,6 +41,9 @@ export function AiKnowledgeCard({
   const [content, setContent] = useState('');
   const [saving, setSaving] = useState(false);
   const [reindexing, setReindexing] = useState(false);
+  const [learning, setLearning] = useState(false);
+  // The open editor holds an unreviewed draft written from conversations.
+  const [learnedFrom, setLearnedFrom] = useState<number | null>(null);
   const loadedAccountIdRef = useRef<string | null>(null);
   const t = useTranslations('Settings.aiKnowledge');
 
@@ -65,6 +68,7 @@ export function AiKnowledgeCard({
   }, [accountId, fetchDocs]);
 
   const openNew = () => {
+    setLearnedFrom(null);
     setEditing('new');
     setTitle('');
     setContent('');
@@ -86,7 +90,28 @@ export function AiKnowledgeCard({
     }
   };
 
+  const learn = async () => {
+    setLearning(true);
+    try {
+      const res = await fetch('/api/ai/learn', { method: 'POST' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.draft) {
+        toast.error(data?.error ?? 'Não foi possível gerar o rascunho.');
+        return;
+      }
+      setEditing('new');
+      setTitle('Perguntas frequentes e jeito de atender');
+      setContent(data.draft);
+      setLearnedFrom(data.conversations_used ?? 0);
+    } catch {
+      toast.error('Não foi possível gerar o rascunho.');
+    } finally {
+      setLearning(false);
+    }
+  };
+
   const cancelEdit = () => {
+    setLearnedFrom(null);
     setEditing(null);
     setTitle('');
     setContent('');
@@ -240,6 +265,14 @@ export function AiKnowledgeCard({
 
             {editing !== null ? (
               <div className="space-y-3 rounded-md border border-border p-3">
+                {learnedFrom !== null && (
+                  <p className="rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground">
+                    Rascunho escrito pela IA a partir de {learnedFrom} conversas. Ainda não foi
+                    salvo. Leia tudo, corrija valores e horários e apague qualquer nome ou
+                    detalhe de paciente antes de salvar: o agente passa a usar este texto nas
+                    respostas.
+                  </p>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="kb-title">{t('editDocTitle')}</Label>
                   <Input
@@ -257,7 +290,7 @@ export function AiKnowledgeCard({
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     placeholder={t('editDocContentPlaceholder')}
-                    rows={8}
+                    rows={learnedFrom !== null ? 18 : 8}
                     disabled={saving}
                   />
                 </div>
@@ -273,10 +306,26 @@ export function AiKnowledgeCard({
               </div>
             ) : (
               canEdit && (
-                <div className="flex items-center justify-between">
-                  <Button variant="outline" size="sm" onClick={openNew}>
-                    <Plus className="mr-2 h-4 w-4" /> {t('addDoc')}
-                  </Button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" onClick={openNew}>
+                      <Plus className="mr-2 h-4 w-4" /> {t('addDoc')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={learn}
+                      disabled={learning}
+                      title="Lê as conversas dos últimos 90 dias respondidas pela equipe, sem nomes e telefones, e monta um rascunho para você revisar."
+                    >
+                      {learning ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <MessagesSquare className="mr-2 h-4 w-4" />
+                      )}
+                      {learning ? 'Lendo as conversas…' : 'Aprender com as conversas'}
+                    </Button>
+                  </span>
                   {hasEmbeddingsKey && docs.length > 0 && (
                     <Button
                       variant="ghost"
