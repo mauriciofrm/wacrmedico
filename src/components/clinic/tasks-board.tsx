@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Panel, type PanelTone } from "./panel";
 import { SETUP_HINT, isMissingSchema, selectClass } from "./shared";
+import { useConfirm } from "./confirm";
 import { fetchAccountMembers, memberLabel } from "@/lib/account/members";
 
 type TaskStatus = "todo" | "doing" | "done";
@@ -36,6 +37,7 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [title, setTitle] = useState("");
   const [missing, setMissing] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   // Names of the people on the account, for the "Quem?" picker.
   const [people, setPeople] = useState<string[]>([]);
 
@@ -100,7 +102,8 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
     await load();
   }
 
-  async function remove(id: string) {
+  async function remove(id: string, taskTitle: string) {
+    if (!(await confirm({ title: "Excluir esta tarefa?", description: taskTitle }))) return;
     const { error } = await supabase.from("clinic_tasks").delete().eq("id", id);
     if (error) toast.error(`Não foi possível excluir: ${error.message}`);
     await load();
@@ -112,6 +115,7 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="grid gap-4">
+      {confirmDialog}
       {canEdit && (
         <form onSubmit={add} className="flex gap-2">
           <Input
@@ -192,7 +196,7 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
                           variant="ghost"
                           size="icon"
                           aria-label="Excluir tarefa"
-                          onClick={() => remove(t.id)}
+                          onClick={() => remove(t.id, t.title)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>

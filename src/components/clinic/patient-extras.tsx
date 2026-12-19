@@ -130,3 +130,72 @@ export function PatientExtras({ contactId, onChange }: PatientExtrasProps) {
     </div>
   );
 }
+
+interface PatientFlagProps {
+  /** With a contact, the change is saved at once. Without one the
+   *  value is only reported (contact still being created). */
+  contactId?: string | null;
+  /** Value for a contact still being created. */
+  initial?: boolean;
+  onChange?: (isPatient: boolean) => void;
+  /** Called after a saved change, so lists can refresh. */
+  onSaved?: () => void;
+}
+
+/**
+ * "É paciente" tick. Renders nothing while the database lacks
+ * pacientes-separar.sql.
+ */
+export function PatientFlag({ contactId, initial = false, onChange, onSaved }: PatientFlagProps) {
+  const supabase = createClient();
+  const [available, setAvailable] = useState(false);
+  const [isPatient, setIsPatient] = useState(initial);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data, error } = contactId
+        ? await supabase.from("contacts").select("is_patient").eq("id", contactId).maybeSingle()
+        : await supabase.from("contacts").select("is_patient").limit(1);
+      if (cancelled || error) return;
+      if (contactId) setIsPatient(Boolean((data as { is_patient?: boolean } | null)?.is_patient));
+      setAvailable(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [contactId, supabase]);
+
+  async function change(next: boolean) {
+    setIsPatient(next);
+    onChange?.(next);
+    if (!contactId) return;
+    const { error } = await supabase.from("contacts").update({ is_patient: next }).eq("id", contactId);
+    if (error) {
+      toast.error(`Não foi possível salvar: ${error.message}`);
+      setIsPatient(!next);
+      return;
+    }
+    onSaved?.();
+  }
+
+  if (!available) return null;
+
+  return (
+    <label className="flex items-start gap-2 text-sm text-foreground">
+      <input
+        type="checkbox"
+        checked={isPatient}
+        onChange={(e) => void change(e.target.checked)}
+        className="mt-0.5 h-4 w-4 accent-primary"
+      />
+      <span>
+        É paciente da clínica
+        <span className="block text-xs text-muted-foreground">
+          Desmarcado, fica só como contato (quem perguntou e ainda não consultou, fornecedor,
+          parceiro).
+        </span>
+      </span>
+    </label>
+  );
+}

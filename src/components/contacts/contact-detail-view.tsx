@@ -44,7 +44,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { planCustomValueWrites } from '@/lib/contacts/custom-value-writes';
 import { contactHandle } from '@/lib/whatsapp/wa-identity';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
-import { PatientExtras } from '@/components/clinic/patient-extras';
+import { PatientExtras, PatientFlag } from '@/components/clinic/patient-extras';
 import { PrescriptionsTab } from '@/components/contacts/prescriptions-tab';
 
 interface ContactDetailViewProps {
@@ -556,7 +556,8 @@ export function ContactDetailView({
                     )}
                     {t('saveChangesBtn')}
                   </Button>
-                  <div className="border-t border-border pt-3">
+                  <div className="grid gap-3 border-t border-border pt-3">
+                    <PatientFlag contactId={contactId} onSaved={onUpdated} />
                     <PatientExtras contactId={contactId} />
                   </div>
                 </div>

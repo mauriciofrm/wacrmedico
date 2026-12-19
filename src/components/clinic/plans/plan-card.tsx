@@ -24,6 +24,7 @@ import {
   type SessionKind,
 } from "@/lib/clinic/plans";
 import { brDate, brl, selectClass } from "../shared";
+import { useConfirm } from "../confirm";
 
 interface PlanCardProps {
   plan: Plan;
@@ -58,6 +59,7 @@ export function PlanCard({
   const supabase = createClient();
   const { accountId } = useAuth();
   const finance = planFinance(plan, charges, today);
+  const [confirm, confirmDialog] = useConfirm();
   const type = types.find((t) => t.id === plan.plan_type_id);
   const psychologist = psychologists.find((p) => p.id === plan.psychologist_id);
 
@@ -186,19 +188,22 @@ export function PlanCard({
   }
 
   async function removeCharge(charge: Charge) {
+    const ok = await confirm({
+      title: "Excluir esta parcela?",
+      description: `${brl(charge.amount)}, ${brDate(charge.due_on)}${charge.paid_at ? ". Ela consta como paga: o total recebido vai diminuir." : ""}`,
+    });
+    if (!ok) return;
     const { error } = await supabase.from("clinic_charges").delete().eq("id", charge.id);
     if (error) toast.error(`Não foi possível excluir: ${error.message}`);
     await reload();
   }
 
   async function removePlan() {
-    if (
-      !window.confirm(
-        `Excluir o plano de ${plan.patient_name}? As parcelas e as consultas registradas nele também são apagadas.`,
-      )
-    ) {
-      return;
-    }
+    const ok = await confirm({
+      title: `Excluir o plano de ${plan.patient_name}?`,
+      description: "As parcelas e as consultas registradas nele também são apagadas.",
+    });
+    if (!ok) return;
     const { error } = await supabase.from("patient_plans").delete().eq("id", plan.id);
     if (error) toast.error(`Não foi possível excluir: ${error.message}`);
     await reload();
@@ -255,6 +260,7 @@ export function PlanCard({
 
   return (
     <section className="grid content-start gap-4 rounded-xl border border-border bg-card p-4 shadow-sm">
+      {confirmDialog}
       <header className="grid gap-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h3 className="min-w-0 text-base font-semibold text-foreground">{plan.patient_name}</h3>

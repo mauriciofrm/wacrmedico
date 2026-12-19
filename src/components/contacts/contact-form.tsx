@@ -15,6 +15,7 @@ import {
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
 import {
   PatientExtras,
+  PatientFlag,
   savePatientExtras,
   type PatientExtrasValue,
 } from '@/components/clinic/patient-extras';
@@ -64,6 +65,8 @@ export function ContactForm({
   const [saving, setSaving] = useState(false);
   // Birth date and psychologist chosen for a contact not created yet.
   const [extras, setExtras] = useState<PatientExtrasValue | null>(null);
+  // Someone registered by hand is usually a patient; the tick can be removed.
+  const [isPatient, setIsPatient] = useState<boolean | null>(null);
 
   // Duplicate-phone detection for NEW contacts. `exact` (same digits)
   // hard-blocks the save; a fuzzy trunk-variant match only warns. The
@@ -87,6 +90,7 @@ export function ContactForm({
       setSelectedTagIds(contactTags.map((ct) => ct.tag_id));
       setDupMatch(null);
       setExtras(null);
+      setIsPatient(null);
       fetchTags();
     }
   }, [open, contact]);
@@ -197,6 +201,10 @@ export function ContactForm({
           .single();
         if (error) throw error;
         contactId = data.id;
+        if (isPatient ?? true) {
+          // Best effort: the column exists only after pacientes-separar.sql.
+          await supabase.from('contacts').update({ is_patient: true }).eq('id', data.id);
+        }
         if (extras && (extras.birthDate || extras.psychologistId)) {
           const extrasError = await savePatientExtras(supabase, data.id, extras);
           if (extrasError) toast.error(`Contato criado, mas o nascimento e o psicólogo não foram salvos: ${extrasError}`);
@@ -348,6 +356,14 @@ export function ContactForm({
             />
           </div>
 
+          {open && (
+            <PatientFlag
+              contactId={contact?.id ?? null}
+              initial={!isEdit}
+              onChange={setIsPatient}
+              onSaved={onSaved}
+            />
+          )}
           {open && (
             <PatientExtras contactId={contact?.id ?? null} onChange={setExtras} />
           )}

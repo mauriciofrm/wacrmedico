@@ -2,7 +2,17 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, Check, Pencil, Trash2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  Check,
+  Clock,
+  Pencil,
+  Repeat,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -19,7 +29,9 @@ import {
   shortTime,
   type LiveKind,
 } from "@/lib/clinic/checklist";
+import { cn } from "@/lib/utils";
 import { Panel, type PanelTone } from "./panel";
+import { useConfirm } from "./confirm";
 import { CLINIC_TZ, SETUP_HINT, clinicToday, isMissingSchema, selectClass } from "./shared";
 
 const EXTRAS_HINT =
@@ -57,6 +69,7 @@ export function ChecklistCard({ list, title, tone = "navy", canEdit }: Checklist
   // False while the database lacks the columns of rotina-checklists.sql.
   const [extras, setExtras] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [editing, setEditing] = useState<{
     id: string;
     title: string;
@@ -193,7 +206,12 @@ export function ChecklistCard({ list, title, tone = "navy", canEdit }: Checklist
     await load();
   }
 
-  async function remove(id: string) {
+  async function remove(id: string, itemTitle: string) {
+    const ok = await confirm({
+      title: "Excluir esta tarefa do checklist?",
+      description: itemTitle,
+    });
+    if (!ok) return;
     const { error } = await supabase.from("clinic_checklist_items").delete().eq("id", id);
     if (error) toast.error(`Não foi possível excluir: ${error.message}`);
     await load();
@@ -263,29 +281,38 @@ export function ChecklistCard({ list, title, tone = "navy", canEdit }: Checklist
 
   return (
     <Panel title={title} tone={tone}>
+      {confirmDialog}
       {missing ? (
         <p className="text-sm text-muted-foreground">{SETUP_HINT}</p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
-            {doneCount} de {items.length} concluídas hoje
-          </p>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              <span className="text-lg font-semibold tabular-nums text-foreground">
+                {doneCount} de {items.length}
+              </span>{" "}
+              concluídas hoje
+            </p>
+            {items.length > 0 && doneCount === items.length && (
+              <p className="text-sm font-medium text-emerald-600">Tudo feito</p>
+            )}
+          </div>
           <div
-            className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+            className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={items.length}
             aria-valuenow={doneCount}
           >
             <div
-              className="h-full bg-emerald-500"
+              className="h-full rounded-full bg-emerald-500 transition-[width]"
               style={{ width: items.length ? `${(doneCount / items.length) * 100}%` : "0%" }}
             />
           </div>
 
-          <ul className="mt-3 divide-y divide-border">
+          <ul className="mt-4 grid gap-2">
             {items.length === 0 && (
-              <li className="grid gap-2 py-3">
+              <li className="grid gap-2 rounded-xl border border-dashed border-border px-3 py-4">
                 <span className="text-sm text-muted-foreground">Nenhuma tarefa cadastrada.</span>
                 {canEdit && (
                   <span>
@@ -306,7 +333,7 @@ export function ChecklistCard({ list, title, tone = "navy", canEdit }: Checklist
 
               if (editing?.id === item.id) {
                 return (
-                  <li key={item.id} className="grid gap-2 py-2">
+                  <li key={item.id} className="grid gap-2 rounded-xl border border-primary/50 bg-card p-3">
                     <Input
                       value={editing.title}
                       aria-label="Texto da tarefa"
@@ -358,53 +385,92 @@ export function ChecklistCard({ list, title, tone = "navy", canEdit }: Checklist
               }
 
               return (
-                <li key={item.id} className="flex items-start gap-3 py-2">
-                  <input
-                    type="checkbox"
-                    id={`chk-${item.id}`}
-                    checked={checked}
+                <li
+                  key={item.id}
+                  className={cn(
+                    "group flex items-start gap-3 rounded-xl border px-3 py-3 transition-colors",
+                    checked
+                      ? "border-border bg-muted/50"
+                      : late
+                        ? "border-red-500/40 bg-red-500/5"
+                        : "border-border bg-card hover:border-foreground/25",
+                  )}
+                >
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    aria-label={item.title}
                     disabled={!canEdit}
-                    onChange={(e) => toggle(item.id, e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-primary"
-                  />
+                    onClick={() => toggle(item.id, !checked)}
+                    className={cn(
+                      "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                      "disabled:cursor-not-allowed disabled:opacity-50",
+                      checked
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : "border-foreground/40 bg-card hover:border-emerald-600",
+                    )}
+                  >
+                    {checked && <Check className="size-4" strokeWidth={3} />}
+                  </button>
                   <div className="min-w-0 flex-1">
-                    <label
-                      htmlFor={`chk-${item.id}`}
-                      className={
-                        checked
-                          ? "block text-sm text-muted-foreground line-through"
-                          : "block text-sm text-foreground"
-                      }
+                    <p
+                      className={cn(
+                        "text-[15px] font-medium leading-snug",
+                        checked ? "text-muted-foreground line-through" : "text-foreground",
+                      )}
                     >
                       {item.title}
-                    </label>
-                    <span className="block text-xs text-muted-foreground">
-                      {item.repeat_daily ? "Todos os dias" : "Só hoje"}
+                    </p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        {item.repeat_daily ? (
+                          <Repeat className="size-3.5" />
+                        ) : (
+                          <CalendarDays className="size-3.5" />
+                        )}
+                        {item.repeat_daily ? "Todos os dias" : "Só hoje"}
+                      </span>
                       {due && (
-                        <span className={late ? "font-semibold text-red-500" : undefined}>
-                          {late ? ` · atrasada, era até ${due}` : ` · até ${due}`}
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1",
+                            late && "font-semibold text-red-600",
+                          )}
+                        >
+                          <Clock className="size-3.5" />
+                          {late ? `Atrasada, era até ${due}` : `Fazer até ${due}`}
                         </span>
                       )}
-                    </span>
+                    </p>
                     {live && liveInfo && typeof liveCount === "number" && (
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        <span className={liveCount > 0 ? "font-medium text-foreground" : undefined}>
-                          {liveLine(live, liveCount)}
-                        </span>{" "}
+                      <p
+                        className={cn(
+                          "mt-2 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2.5 py-1.5 text-xs",
+                          liveCount > 0
+                            ? "bg-amber-500/15 font-medium text-foreground"
+                            : "bg-emerald-500/10 text-muted-foreground",
+                        )}
+                      >
+                        {liveLine(live, liveCount)}
                         {liveCount > 0 && (
-                          <Link href={liveInfo.href} className="text-primary hover:underline">
+                          <Link
+                            href={liveInfo.href}
+                            className="font-semibold text-primary underline-offset-2 hover:underline"
+                          >
                             {liveInfo.linkLabel}
                           </Link>
                         )}
-                      </span>
+                      </p>
                     )}
                   </div>
                   {canEdit && (
-                    <div className="flex shrink-0 items-center">
+                    <div className="flex shrink-0 items-center text-muted-foreground">
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
+                        className="h-8 w-8"
                         aria-label="Subir"
                         title="Subir"
                         disabled={busy || index === 0}
@@ -415,7 +481,7 @@ export function ChecklistCard({ list, title, tone = "navy", canEdit }: Checklist
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
+                        className="h-8 w-8"
                         aria-label="Descer"
                         title="Descer"
                         disabled={busy || index === items.length - 1}
@@ -426,7 +492,7 @@ export function ChecklistCard({ list, title, tone = "navy", canEdit }: Checklist
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
+                        className="h-8 w-8"
                         aria-label="Editar"
                         title="Editar"
                         onClick={() =>
@@ -443,10 +509,10 @@ export function ChecklistCard({ list, title, tone = "navy", canEdit }: Checklist
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
-                        aria-label="Excluir item"
+                        className="h-8 w-8 hover:text-red-600"
+                        aria-label="Excluir tarefa"
                         title="Excluir"
-                        onClick={() => remove(item.id)}
+                        onClick={() => remove(item.id, item.title)}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { parseCount, type PlanType, type Psychologist } from "@/lib/clinic/plans";
 import { whatsappLink } from "@/lib/clinic/birthdays";
 import { Panel } from "../panel";
+import { useConfirm } from "../confirm";
 
 interface SettingsProps {
   canEdit: boolean;
@@ -23,6 +24,7 @@ export function PlanTypesPanel({ types, canEdit, reload }: SettingsProps & { typ
   const { accountId } = useAuth();
   const [name, setName] = useState("");
   const [visits, setVisits] = useState("3");
+  const [confirm, confirmDialog] = useConfirm();
   const [sessions, setSessions] = useState("0");
 
   async function add(e: React.FormEvent) {
@@ -50,7 +52,11 @@ export function PlanTypesPanel({ types, canEdit, reload }: SettingsProps & { typ
   }
 
   async function remove(type: PlanType) {
-    if (!window.confirm(`Excluir o tipo "${type.name}"? Os planos já criados continuam como estão.`)) return;
+    const ok = await confirm({
+      title: `Excluir o tipo "${type.name}"?`,
+      description: "Os planos já criados continuam como estão.",
+    });
+    if (!ok) return;
     const { error } = await supabase.from("plan_types").delete().eq("id", type.id);
     if (error) toast.error(`Não foi possível excluir: ${error.message}`);
     await reload();
@@ -58,6 +64,7 @@ export function PlanTypesPanel({ types, canEdit, reload }: SettingsProps & { typ
 
   return (
     <Panel title="Tipos de plano" tone="navy">
+      {confirmDialog}
       <p className="text-sm text-muted-foreground">
         Cada tipo diz quantas consultas médicas e quantas sessões com psicólogo o plano inclui.
         Mudar um tipo não altera os planos que já existem.
@@ -159,6 +166,7 @@ export function PsychologistsPanel({
   const [phone, setPhone] = useState("");
   // Patients of each psychologist, from the contact records.
   const [patients, setPatients] = useState<Record<string, string[]>>({});
+  const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
     if (!accountId) return;
@@ -207,7 +215,11 @@ export function PsychologistsPanel({
   }
 
   async function remove(p: Psychologist) {
-    if (!window.confirm(`Excluir ${p.name} da lista? Os planos ficam sem psicólogo definido.`)) return;
+    const ok = await confirm({
+      title: `Excluir ${p.name} da lista?`,
+      description: "Os planos e os pacientes ligados a este psicólogo ficam sem psicólogo definido.",
+    });
+    if (!ok) return;
     const { error } = await supabase.from("psychologists").delete().eq("id", p.id);
     if (error) toast.error(`Não foi possível excluir: ${error.message}`);
     await reload();
@@ -215,6 +227,7 @@ export function PsychologistsPanel({
 
   return (
     <Panel title="Psicólogos" tone="navy">
+      {confirmDialog}
       <ul className="divide-y divide-border">
         {psychologists.length === 0 && (
           <li className="py-3 text-sm text-muted-foreground">Nenhum psicólogo cadastrado.</li>

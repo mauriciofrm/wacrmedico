@@ -51,6 +51,12 @@ import {
   X,
 } from 'lucide-react';
 import { ContactForm } from '@/components/contacts/contact-form';
+import {
+  pendingByContact,
+  type PatientPending,
+  type PendingAppointment,
+} from '@/lib/clinic/pending';
+import { clinicToday } from '@/components/clinic/shared';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
@@ -67,10 +73,20 @@ const PAGE_SIZE = 25;
 
 interface ContactWithTags extends Contact {
   tags?: Tag[];
+  /** What is waiting on someone for this patient. */
+  pending?: PatientPending | null;
   /** Most recent past appointment that was not cancelled or missed. */
   last_visit_at?: string | null;
   last_visit_days?: number | null;
 }
+
+type PatientView = 'patients' | 'others' | 'all';
+
+const PATIENT_VIEWS: { view: PatientView; label: string }[] = [
+  { view: 'patients', label: 'Pacientes' },
+  { view: 'others', label: 'Outros contatos' },
+  { view: 'all', label: 'Todos' },
+];
 
 function agoLabel(days: number): string {
   if (days <= 0) return 'hoje';
@@ -96,6 +112,9 @@ export default function ContactsPage() {
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [view, setView] = useState<PatientView>('patients');
+  // True while the database lacks pacientes-separar.sql.
+  const [flagMissing, setFlagMissing] = useState(false);
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -183,9 +202,15 @@ export default function ContactsPage() {
 
       const searchFilter = contactSearchFilter(term, { includeEmail: true });
       if (searchFilter) query = query.or(searchFilter);
+      if (!flagMissing && view !== 'all') query = query.eq('is_patient', view === 'patients');
 
       const { data, count: exactCount, error } = await query;
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
+      if (error && !flagMissing && (error.code === '42703' || error.code === 'PGRST204')) {
+        // No is_patient column yet: list everyone, as before.
+        setFlagMissing(true);
+        return;
+      }
       const pageInRange = error
         ? pageAfterRangeError(page, PAGE_SIZE, error)
         : null;
@@ -248,8 +273,41 @@ export default function ContactsPage() {
       if (id && !lastVisit[id]) lastVisit[id] = v.starts_at as string;
     });
 
+    // Pending items per patient. Any of these tables may be missing.
+    const [openAppts, plans] = await Promise.all([
+      supabase
+        .from('appointments')
+        .select('contact_id, status, starts_at, ends_at, reminder_status')
+        .in('contact_id', contactIds)
+        .in('status', ['scheduled', 'confirmed'])
+        .limit(1000),
+      supabase.from('patient_plans').select('id, contact_id').in('contact_id', contactIds),
+    ]);
+    const planContact: Record<string, string> = {};
+    (plans.data ?? []).forEach((p) => {
+      if (p.contact_id) planContact[p.id as string] = p.contact_id as string;
+    });
+    const planIds = Object.keys(planContact);
+    const dueCharges = planIds.length
+      ? await supabase
+          .from('clinic_charges')
+          .select('plan_id, due_on, paid_at')
+          .in('plan_id', planIds)
+          .is('paid_at', null)
+      : { data: [] };
+    if (seq !== fetchSeq.current) return; // superseded by a newer fetch
+    const pending = pendingByContact(
+      (openAppts.data ?? []) as PendingAppointment[],
+      ((dueCharges.data ?? []) as { plan_id: string; due_on: string; paid_at: string | null }[]).map(
+        (c) => ({ contact_id: planContact[c.plan_id] ?? null, due_on: c.due_on, paid_at: c.paid_at }),
+      ),
+      new Date(nowMs),
+      clinicToday(),
+    );
+
     const enriched: ContactWithTags[] = contactRows.map((c) => ({
       ...c,
+      pending: pending.get(c.id) ?? null,
       last_visit_at: lastVisit[c.id] ?? null,
       last_visit_days: lastVisit[c.id]
         ? Math.floor((nowMs - new Date(lastVisit[c.id]).getTime()) / 86_400_000)
@@ -261,7 +319,7 @@ export default function ContactsPage() {
 
     setContacts(enriched);
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, tagsMap, t]);
+  }, [supabase, page, search, selectedTagIds, tagsMap, t, view, flagMissing]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
@@ -438,6 +496,40 @@ export default function ContactsPage() {
 
       {/* Search + tag filter */}
       <div className="space-y-2">
+        {!flagMissing && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex flex-wrap gap-1" role="tablist" aria-label="Quem mostrar">
+              {PATIENT_VIEWS.map((v) => (
+                <button
+                  key={v.view}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v.view}
+                  onClick={() => {
+                    setView(v.view);
+                    setPage(0);
+                  }}
+                  className={
+                    view === v.view
+                      ? 'rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground'
+                      : 'rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted'
+                  }
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {selectedTagIds.length > 0
+                ? 'Com filtro de etiqueta, a lista mostra todos os contatos da etiqueta.'
+                : view === 'patients'
+                  ? 'Vira paciente sozinho quem tem consulta atendida ou plano. Também dá para marcar à mão no cadastro.'
+                  : view === 'others'
+                    ? 'Quem escreveu ou foi cadastrado e ainda não é paciente.'
+                    : ''}
+            </p>
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative w-full max-w-sm">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
@@ -657,6 +749,15 @@ export default function ContactsPage() {
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
                     {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    {contact.pending && (
+                      <span
+                        title={contact.pending.lines.join(' · ')}
+                        className="ml-2 inline-flex items-center whitespace-nowrap rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                      >
+                        {contact.pending.count}{' '}
+                        {contact.pending.count === 1 ? 'pendência' : 'pendências'}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {contact.phone}
