@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Panel, type PanelTone } from "./panel";
 import { SETUP_HINT, isMissingSchema, selectClass } from "./shared";
+import { fetchAccountMembers, memberLabel } from "@/lib/account/members";
 
 type TaskStatus = "todo" | "doing" | "done";
 
@@ -35,6 +36,19 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [title, setTitle] = useState("");
   const [missing, setMissing] = useState(false);
+  // Names of the people on the account, for the "Quem?" picker.
+  const [people, setPeople] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAccountMembers().then((members) => {
+      if (cancelled) return;
+      setPeople(Array.from(new Set(members.map(memberLabel).filter(Boolean))));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     if (!accountId) return;
@@ -143,6 +157,25 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
                           <option value="doing">Em andamento</option>
                           <option value="done">Concluída</option>
                         </select>
+                        {people.length > 0 ? (
+                          <select
+                            aria-label="Responsável"
+                            value={t.assignee ?? ""}
+                            onChange={(e) => update(t.id, { assignee: e.target.value || null })}
+                            className={`${selectClass} min-w-0 flex-1`}
+                          >
+                            <option value="">Quem?</option>
+                            {/* A name typed before the picker existed stays selectable. */}
+                            {t.assignee && !people.includes(t.assignee) && (
+                              <option value={t.assignee}>{t.assignee}</option>
+                            )}
+                            {people.map((p) => (
+                              <option key={p} value={p}>
+                                {p}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
                         <Input
                           aria-label="Responsável"
                           defaultValue={t.assignee ?? ""}
@@ -154,6 +187,7 @@ export function TasksBoard({ canEdit }: { canEdit: boolean }) {
                             if (v !== t.assignee) void update(t.id, { assignee: v });
                           }}
                         />
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
