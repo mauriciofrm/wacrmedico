@@ -338,7 +338,7 @@ export function ScheduleDialog({
                 }
               />
               <span>
-                <span className="block text-sm text-foreground">
+                <span className="block text-sm font-semibold text-foreground">
                   Agente de IA pode agendar consultas sozinho
                 </span>
                 <span className="block text-xs text-muted-foreground">
@@ -396,7 +396,7 @@ export function ScheduleDialog({
                 }
               />
               <span>
-                <span className="block text-sm text-foreground">
+                <span className="block text-sm font-semibold text-foreground">
                   Enviar lembrete da consulta pelo WhatsApp
                 </span>
                 <span className="block text-xs text-muted-foreground">
@@ -494,7 +494,7 @@ export function ScheduleDialog({
                 }
               />
               <span>
-                <span className="block text-sm text-foreground">
+                <span className="block text-sm font-semibold text-foreground">
                   Perguntar como foi a consulta pelo WhatsApp
                 </span>
                 <span className="block text-xs text-muted-foreground">

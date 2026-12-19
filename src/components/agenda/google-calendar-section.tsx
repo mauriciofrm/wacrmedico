@@ -138,7 +138,7 @@ export function GoogleCalendarSection({
           onCheckedChange={(v) => setEnabled(Boolean(v))}
         />
         <span>
-          <span className="block text-sm text-foreground">Ligar com o Google Agenda</span>
+          <span className="block text-sm font-semibold text-foreground">Ligar com o Google Agenda</span>
           <span className="block text-xs text-muted-foreground">
             As consultas marcadas aqui aparecem na agenda do Google da médica. O que ela
             marcar no Google como ocupado fecha o mesmo horário aqui, e o agente de IA
