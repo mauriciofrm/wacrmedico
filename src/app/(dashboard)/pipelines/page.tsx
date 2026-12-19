@@ -7,6 +7,11 @@ import { PipelineBoard } from "@/components/pipelines/pipeline-board";
 import { PipelineSettings } from "@/components/pipelines/pipeline-settings";
 import { DealForm } from "@/components/pipelines/deal-form";
 import { PipelineAnalytics } from "@/components/pipelines/pipeline-analytics";
+import {
+  AttemptBar,
+  AttemptsBoard,
+  useContactAttempts,
+} from "@/components/pipelines/contact-attempts";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -59,6 +64,10 @@ export default function PipelinesPage() {
   const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
   const [stages, setStages] = useState<PipelineStage[]>([]);
   const [deals, setDeals] = useState<Deal[]>([]);
+  // "stages" is the usual board; "attempts" lays the same cards out by
+  // how many times the clinic tried to reach each lead.
+  const [boardView, setBoardView] = useState<"stages" | "attempts">("stages");
+  const attempts = useContactAttempts(deals);
   const [loading, setLoading] = useState(true);
 
   // Dialog / sheet state
@@ -416,13 +425,51 @@ export default function PipelinesPage() {
       ) : (
         <>
           <PipelineAnalytics stages={stages} deals={deals} />
-          <PipelineBoard
-            stages={stages}
-            deals={deals}
-            onDealMoved={handleDealMoved}
-            onAddDeal={handleAddDeal}
-            onEditDeal={handleEditDeal}
-          />
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-border p-0.5">
+              {([
+                ["stages", "Etapas"],
+                ["attempts", "Tentativas de contato"],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setBoardView(id)}
+                  aria-pressed={boardView === id}
+                  className={`rounded-md px-3 py-1.5 text-sm ${
+                    boardView === id
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {boardView === "attempts" && (
+              <p className="text-xs text-muted-foreground">
+                Só para acompanhar. O card muda de coluna quando uma tentativa é registrada
+                ou quando a pessoa responde.
+              </p>
+            )}
+          </div>
+          {boardView === "attempts" ? (
+            <AttemptsBoard
+              stages={stages}
+              deals={deals}
+              attempts={attempts}
+              onEditDeal={handleEditDeal}
+            />
+          ) : (
+            <PipelineBoard
+              stages={stages}
+              deals={deals}
+              onDealMoved={handleDealMoved}
+              onAddDeal={handleAddDeal}
+              onEditDeal={handleEditDeal}
+              renderBelowCard={(deal) => <AttemptBar deal={deal} attempts={attempts} />}
+            />
+          )}
         </>
       )}
 

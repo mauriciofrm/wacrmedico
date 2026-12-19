@@ -28,6 +28,8 @@ interface PipelineBoardProps {
   onDealMoved: (dealId: string, newStageId: string) => void;
   onAddDeal: (stageId: string) => void;
   onEditDeal: (deal: Deal) => void;
+  /** Extra content under each card (the contact-attempts line). */
+  renderBelowCard?: (deal: Deal) => React.ReactNode;
 }
 
 export function PipelineBoard({
@@ -36,6 +38,7 @@ export function PipelineBoard({
   onDealMoved,
   onAddDeal,
   onEditDeal,
+  renderBelowCard,
 }: PipelineBoardProps) {
   const { defaultCurrency } = useAuth();
   const [activeDealId, setActiveDealId] = useState<string | null>(null);
@@ -119,6 +122,7 @@ export function PipelineBoard({
               currency={defaultCurrency}
               onAddDeal={onAddDeal}
               onEditDeal={onEditDeal}
+              renderBelowCard={renderBelowCard}
             />
           );
         })}
@@ -193,7 +197,9 @@ function StageColumn({
   currency,
   onAddDeal,
   onEditDeal,
+  renderBelowCard,
 }: {
+  renderBelowCard?: (deal: Deal) => React.ReactNode;
   stage: PipelineStage;
   deals: Deal[];
   totalValue: number;
@@ -240,12 +246,10 @@ function StageColumn({
           </div>
         ) : (
           deals.map((deal) => (
-            <DraggableDealCard
-              key={deal.id}
-              deal={deal}
-              stage={stage}
-              onEdit={onEditDeal}
-            />
+            <div key={deal.id}>
+              <DraggableDealCard deal={deal} stage={stage} onEdit={onEditDeal} />
+              {renderBelowCard?.(deal)}
+            </div>
           ))
         )}
       </div>
