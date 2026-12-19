@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { followupText } from './followups'
+import { followupQuestion, followupText } from './followups'
 import {
   buildAgendaPrompt,
   parseBooking,
@@ -20,6 +20,19 @@ describe('followupText', () => {
     )
     expect(followupText('', false)).toContain('Olá! Tudo bem?')
     expect(followupText('João', false)).toContain('na sua última consulta')
+  })
+})
+
+describe('followupQuestion', () => {
+  it('uses the clinic text, with the first name and line breaks', () => {
+    expect(
+      followupQuestion(['Oi, {nome}!\n*Como foi a sua consulta?*'], 'Maria da Silva', true, () => 0),
+    ).toBe('Oi, Maria!\n*Como foi a sua consulta?*')
+  })
+
+  it('falls back to the built-in question', () => {
+    expect(followupQuestion([], 'Maria', true)).toBe(followupText('Maria', true))
+    expect(followupQuestion(['  '], 'Maria', false)).toBe(followupText('Maria', false))
   })
 })
 

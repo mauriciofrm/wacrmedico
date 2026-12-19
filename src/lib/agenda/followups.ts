@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { engineSendText } from '@/lib/flows/meta-send'
 import { engineSendTemplate } from '@/lib/automations/meta-send'
-import { settingsFromRow, utcToZoned } from './slots'
+import { pickReviewMessage, renderReviewMessage, settingsFromRow, utcToZoned } from './slots'
 
 // ============================================================
 // Post-visit follow-up.
@@ -37,6 +37,19 @@ export function followupText(patientName: string, sameDay: boolean): string {
   const hello = first ? `Olá, ${first}!` : 'Olá!'
   const when = sameDay ? 'na consulta de hoje' : 'na sua última consulta'
   return `${hello} Tudo bem? Queremos saber como foi o seu atendimento ${when}. Pode nos contar em poucas palavras?`
+}
+
+/** The clinic's own question when it wrote one, else the built-in. */
+export function followupQuestion(
+  own: string[],
+  patientName: string,
+  sameDay: boolean,
+  random: () => number = Math.random,
+): string {
+  const template = pickReviewMessage(own, random)
+  return template
+    ? renderReviewMessage(template, '', patientName)
+    : followupText(patientName, sameDay)
 }
 
 export async function runPostVisitFollowups(now: Date = new Date()): Promise<number> {
@@ -129,7 +142,7 @@ export async function runPostVisitFollowups(now: Date = new Date()): Promise<num
                 utcToZoned(appt.ends_at as string, settings.timezone).day === zNow.day
               await engineSendText({
                 ...base,
-                text: followupText(name, sameDay),
+                text: followupQuestion(settings.followupMessages, name, sameDay),
                 aiGenerated: true,
               })
               status = 'sent'

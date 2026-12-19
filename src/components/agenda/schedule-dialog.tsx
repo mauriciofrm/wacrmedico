@@ -144,7 +144,9 @@ export function ScheduleDialog({
         .upsert(row, { onConflict: "account_id" }));
       reviewTextsSkipped =
         !error &&
-        [...draft.reviewMessages, ...draft.reminderMessages].some((m) => m.trim());
+        [...draft.reviewMessages, ...draft.reminderMessages, ...draft.followupMessages].some(
+          (m) => m.trim(),
+        );
     }
     if (error?.code === "PGRST204") {
       for (const key of Object.keys(followupToRow(draft))) delete row[key];
@@ -541,6 +543,44 @@ export function ScheduleDialog({
                     onChange={(e) => setDraft((d) => ({ ...d, reviewLink: e.target.value }))}
                     placeholder="https://g.page/r/.../review"
                   />
+                </div>
+                <div className="grid gap-3 sm:col-span-2">
+                  <div>
+                    <p className="text-sm text-foreground">
+                      Mensagens perguntando como foi a consulta (opcional)
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Escreva até {REVIEW_MESSAGES_MAX} mensagens. Havendo mais de uma, elas
+                      se alternam entre os pacientes. São enviadas como estão escritas, com
+                      as quebras de linha, e *asteriscos* viram negrito. Use {"{nome}"} onde
+                      deve aparecer o primeiro nome. Termine com a pergunta, porque é a
+                      resposta do paciente que decide se ele recebe o pedido de avaliação.
+                      Estas mensagens valem dentro das 24 horas; fora delas vai o modelo
+                      aprovado na Meta. Sem nenhuma mensagem aqui, vai a pergunta padrão.
+                    </p>
+                  </div>
+                  {Array.from({ length: REVIEW_MESSAGES_MAX }, (_, i) => (
+                    <div key={i} className="grid gap-2">
+                      <Label htmlFor={`ag-fu-q-${i}`}>Mensagem {i + 1}</Label>
+                      <textarea
+                        id={`ag-fu-q-${i}`}
+                        rows={4}
+                        maxLength={REVIEW_MESSAGE_MAX_CHARS}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                        value={draft.followupMessages[i] ?? ""}
+                        onChange={(e) =>
+                          setDraft((d) => {
+                            const next = Array.from(
+                              { length: REVIEW_MESSAGES_MAX },
+                              (_, j) => d.followupMessages[j] ?? "",
+                            );
+                            next[i] = e.target.value;
+                            return { ...d, followupMessages: next };
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
                 </div>
                 <div className="grid gap-3 sm:col-span-2">
                   <div>

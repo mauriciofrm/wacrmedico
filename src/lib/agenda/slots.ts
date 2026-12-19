@@ -46,6 +46,9 @@ export interface AgendaSettings {
   /** Up to three reminder texts written by the clinic, alternated.
    *  Empty = the built-in reminder. */
   reminderMessages: string[]
+  /** Up to three ways of asking how the visit went, alternated.
+   *  Empty = the built-in question. */
+  followupMessages: string[]
 }
 
 export interface DayOverride {
@@ -105,6 +108,7 @@ export function defaultSettings(): AgendaSettings {
     reviewLink: '',
     reviewMessages: [],
     reminderMessages: [],
+    followupMessages: [],
   }
 }
 
@@ -170,6 +174,7 @@ export function settingsFromRow(
     reviewLink: typeof row.review_link === 'string' ? row.review_link : '',
     reviewMessages: cleanReviewMessages(row.review_messages),
     reminderMessages: cleanReviewMessages(row.reminder_messages),
+    followupMessages: cleanReviewMessages(row.followup_messages),
   }
 }
 
@@ -211,6 +216,7 @@ export function reviewMessagesToRow(s: AgendaSettings) {
   return {
     review_messages: cleanReviewMessages(s.reviewMessages),
     reminder_messages: cleanReviewMessages(s.reminderMessages),
+    followup_messages: cleanReviewMessages(s.followupMessages),
   }
 }
 
