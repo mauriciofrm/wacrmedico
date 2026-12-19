@@ -87,6 +87,7 @@ export function AppointmentDialog({
   const [price, setPrice] = useState("");
   const [onPlan, setOnPlan] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [sendingNow, setSendingNow] = useState<"reminder" | "followup" | null>(null);
 
   const [hits, setHits] = useState<ContactHit[]>([]);
   const searchSeq = useRef(0);
@@ -260,6 +261,28 @@ export function AppointmentDialog({
     location && !settings.locations.includes(location)
       ? [...settings.locations, location]
       : settings.locations;
+
+  async function sendNow(kind: "reminder" | "followup") {
+    if (!appointment) return;
+    setSendingNow(kind);
+    const res = await fetch("/api/agenda/send-now", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ appointment_id: appointment.id, kind }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => null) : null;
+    setSendingNow(null);
+    if (!res || !res.ok) {
+      toast.error(data?.error ?? "Não foi possível enviar.");
+      return;
+    }
+    toast.success(
+      kind === "reminder"
+        ? "Lembrete enviado pelo WhatsApp."
+        : "Pergunta de pós-consulta enviada pelo WhatsApp.",
+    );
+    onSaved();
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -464,6 +487,34 @@ export function AppointmentDialog({
               placeholder="Visível só para a equipe"
             />
           </div>
+
+          {canEdit && appointment && appointment.contact_id &&
+            (appointment.status === "scheduled" || appointment.status === "done") && (
+              <div className="grid gap-2 rounded-md border border-border p-3">
+                <p className="text-xs text-muted-foreground">
+                  {appointment.status === "scheduled"
+                    ? "Envia agora o lembrete pedindo a confirmação, sem esperar o horário automático."
+                    : "Envia agora a pergunta de como foi a consulta, sem esperar o horário automático."}
+                </p>
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={saving || sendingNow !== null}
+                    onClick={() =>
+                      void sendNow(appointment.status === "scheduled" ? "reminder" : "followup")
+                    }
+                  >
+                    {sendingNow
+                      ? "Enviando…"
+                      : appointment.status === "scheduled"
+                        ? "Enviar lembrete agora"
+                        : "Perguntar como foi agora"}
+                  </Button>
+                </div>
+              </div>
+            )}
 
           {appointment?.source === "ai" && (
             <p className="text-xs text-muted-foreground">

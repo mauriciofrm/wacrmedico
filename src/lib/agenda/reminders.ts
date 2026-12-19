@@ -135,68 +135,155 @@ export async function runAppointmentReminders(now: Date = new Date()): Promise<n
         .select('id')
       if (!claimed || claimed.length === 0) continue
 
-      let status: ReminderStatus = 'manual'
-      try {
-        const contactId = appt.contact_id as string
-        const { data: conv } = await db
-          .from('conversations')
-          .select('id, last_inbound_at')
-          .eq('account_id', accountId)
-          .eq('contact_id', contactId)
-          .order('last_message_at', { ascending: false, nullsFirst: false })
-          .limit(1)
-          .maybeSingle()
-
-        if (conv && ownerUserId) {
-          const z = utcToZoned(appt.starts_at as string, settings.timezone)
-          const lastInbound = conv.last_inbound_at
-            ? new Date(conv.last_inbound_at as string).getTime()
-            : 0
-          const windowOpen = now.getTime() - lastInbound < SESSION_WINDOW_MS
-          const base = {
-            accountId,
-            userId: ownerUserId,
-            conversationId: conv.id as string,
-            contactId,
-          }
-          if (windowOpen) {
-            const details = {
-              patientName: appt.patient_name as string,
-              day: z.day,
-              time: z.time,
-              today: zNow.day,
-              location: (appt.location as string | null) ?? null,
-            }
-            const own = pickReviewMessage(settings.reminderMessages)
-            await engineSendText({
-              ...base,
-              text: own ? renderReminderMessage(own, details) : reminderText(details),
-              aiGenerated: true,
-            })
-            status = 'sent'
-          } else if (settings.reminderTemplateName) {
-            // Template body: {{1}} first name, {{2}} date, {{3}} time.
-            await engineSendTemplate({
-              ...base,
-              templateName: settings.reminderTemplateName,
-              language: settings.reminderTemplateLanguage,
-              params: [
-                (appt.patient_name as string).trim().split(/\s+/)[0] || 'paciente',
-                whenLabel(z.day, zNow.day),
-                z.time,
-              ],
-            })
-            status = 'sent'
-          }
-        }
-      } catch (err) {
-        console.error('[agenda] reminder send failed:', err)
-        status = 'failed'
-      }
+      const status = await deliverReminder(db, { accountId, settings, ownerUserId, appt, now })
 
       await db.from('appointments').update({ reminder_status: status }).eq('id', appt.id)
       handled++
     }
   }
   return handled
+}
+
+type Db = ReturnType<typeof supabaseAdmin>
+
+interface ReminderAppointment {
+  id: unknown
+  contact_id: unknown
+  patient_name: unknown
+  starts_at: unknown
+  location: unknown
+}
+
+/** Message one patient about one appointment. 'manual' = nothing went
+ *  out: no conversation, or the 24h window is closed and the account
+ *  has no template. */
+async function deliverReminder(
+  db: Db,
+  args: {
+    accountId: string
+    settings: ReturnType<typeof settingsFromRow>
+    ownerUserId: string | null
+    appt: ReminderAppointment
+    now: Date
+  },
+): Promise<ReminderStatus> {
+  const { accountId, settings, ownerUserId, appt, now } = args
+  const zNow = utcToZoned(now, settings.timezone)
+  try {
+    const contactId = appt.contact_id as string
+    const { data: conv } = await db
+      .from('conversations')
+      .select('id, last_inbound_at')
+      .eq('account_id', accountId)
+      .eq('contact_id', contactId)
+      .order('last_message_at', { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle()
+    if (!conv || !ownerUserId) return 'manual'
+
+    const z = utcToZoned(appt.starts_at as string, settings.timezone)
+    const lastInbound = conv.last_inbound_at
+      ? new Date(conv.last_inbound_at as string).getTime()
+      : 0
+    const windowOpen = now.getTime() - lastInbound < SESSION_WINDOW_MS
+    const base = {
+      accountId,
+      userId: ownerUserId,
+      conversationId: conv.id as string,
+      contactId,
+    }
+    if (windowOpen) {
+      const details = {
+        patientName: appt.patient_name as string,
+        day: z.day,
+        time: z.time,
+        today: zNow.day,
+        location: (appt.location as string | null) ?? null,
+      }
+      const own = pickReviewMessage(settings.reminderMessages)
+      await engineSendText({
+        ...base,
+        text: own ? renderReminderMessage(own, details) : reminderText(details),
+        aiGenerated: true,
+      })
+      return 'sent'
+    }
+    if (settings.reminderTemplateName) {
+      // Template body: {{1}} first name, {{2}} date, {{3}} time.
+      await engineSendTemplate({
+        ...base,
+        templateName: settings.reminderTemplateName,
+        language: settings.reminderTemplateLanguage,
+        params: [
+          (appt.patient_name as string).trim().split(/\s+/)[0] || 'paciente',
+          whenLabel(z.day, zNow.day),
+          z.time,
+        ],
+      })
+      return 'sent'
+    }
+    return 'manual'
+  } catch (err) {
+    console.error('[agenda] reminder send failed:', err)
+    return 'failed'
+  }
+}
+
+export interface SendNowResult {
+  ok: boolean
+  status?: string
+  error?: string
+}
+
+/**
+ * Send the reminder for one appointment right now, on the team's
+ * request — no waiting for the 24h mark, the 3h margin after booking
+ * or the daytime hours. Sending again is allowed.
+ */
+export async function sendReminderNow(
+  accountId: string,
+  appointmentId: string,
+  now: Date = new Date(),
+): Promise<SendNowResult> {
+  const db = supabaseAdmin()
+  const { data: row } = await db
+    .from('agenda_settings')
+    .select('*')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!row || !row.reminder_enabled) {
+    return { ok: false, error: 'Ligue primeiro “Enviar lembrete da consulta pelo WhatsApp” nos horários de atendimento.' }
+  }
+  const { data: appt } = await db
+    .from('appointments')
+    .select('id, contact_id, patient_name, starts_at, location, status')
+    .eq('account_id', accountId)
+    .eq('id', appointmentId)
+    .maybeSingle()
+  if (!appt) return { ok: false, error: 'Consulta não encontrada.' }
+  if (!appt.contact_id) {
+    return { ok: false, error: 'Esta consulta não está vinculada a um paciente do cadastro.' }
+  }
+  if (appt.status !== 'scheduled') {
+    return { ok: false, error: 'O lembrete só vale para consulta com situação “Agendada”. Salve a consulta assim antes.' }
+  }
+  if (new Date(appt.starts_at as string).getTime() <= now.getTime()) {
+    return { ok: false, error: 'Esta consulta já passou.' }
+  }
+  const { data: wa } = await db
+    .from('whatsapp_config')
+    .select('user_id')
+    .eq('account_id', accountId)
+    .maybeSingle()
+
+  await db.from('appointments').update({ reminder_sent_at: now.toISOString() }).eq('id', appt.id)
+  const status = await deliverReminder(db, {
+    accountId,
+    settings: settingsFromRow(row),
+    ownerUserId: (wa?.user_id as string | undefined) ?? null,
+    appt,
+    now,
+  })
+  await db.from('appointments').update({ reminder_status: status }).eq('id', appt.id)
+  return { ok: status === 'sent', status }
 }

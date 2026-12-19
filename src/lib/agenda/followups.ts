@@ -91,7 +91,6 @@ export async function runPostVisitFollowups(now: Date = new Date()): Promise<num
     const ownerUserId = (wa?.user_id as string | undefined) ?? null
 
     for (const appt of due) {
-      const contactId = appt.contact_id as string
       // Claim first, so a second pass never asks twice.
       const { data: claimed } = await db
         .from('appointments')
@@ -101,71 +100,147 @@ export async function runPostVisitFollowups(now: Date = new Date()): Promise<num
         .select('id')
       if (!claimed || claimed.length === 0) continue
 
-      let status: FollowupStatus = 'manual'
-      try {
-        const { data: recent } = await db
-          .from('appointments')
-          .select('id')
-          .eq('account_id', accountId)
-          .eq('contact_id', contactId)
-          .neq('id', appt.id)
-          .in('followup_status', ['sent', 'positive', 'negative'])
-          .gt('followup_sent_at', new Date(now.getTime() - REPEAT_GAP_MS).toISOString())
-          .limit(1)
-
-        if (recent && recent.length > 0) {
-          status = 'skipped'
-        } else {
-          const { data: conv } = await db
-            .from('conversations')
-            .select('id, last_inbound_at')
-            .eq('account_id', accountId)
-            .eq('contact_id', contactId)
-            .order('last_message_at', { ascending: false, nullsFirst: false })
-            .limit(1)
-            .maybeSingle()
-
-          if (conv && ownerUserId) {
-            const lastInbound = conv.last_inbound_at
-              ? new Date(conv.last_inbound_at as string).getTime()
-              : 0
-            const windowOpen = now.getTime() - lastInbound < SESSION_WINDOW_MS
-            const base = {
-              accountId,
-              userId: ownerUserId,
-              conversationId: conv.id as string,
-              contactId,
-            }
-            const name = appt.patient_name as string
-            if (windowOpen) {
-              const sameDay =
-                utcToZoned(appt.ends_at as string, settings.timezone).day === zNow.day
-              await engineSendText({
-                ...base,
-                text: followupQuestion(settings.followupMessages, name, sameDay),
-                aiGenerated: true,
-              })
-              status = 'sent'
-            } else if (settings.followupTemplateName) {
-              // Template body: {{1}} first name.
-              await engineSendTemplate({
-                ...base,
-                templateName: settings.followupTemplateName,
-                language: settings.reminderTemplateLanguage,
-                params: [name.trim().split(/\s+/)[0] || 'paciente'],
-              })
-              status = 'sent'
-            }
-          }
-        }
-      } catch (err) {
-        console.error('[agenda] follow-up send failed:', err)
-        status = 'failed'
-      }
+      const status = await deliverFollowup(db, {
+        accountId,
+        settings,
+        ownerUserId,
+        appt,
+        now,
+        respectRepeatGap: true,
+      })
 
       await db.from('appointments').update({ followup_status: status }).eq('id', appt.id)
       handled++
     }
   }
   return handled
+}
+
+type Db = ReturnType<typeof supabaseAdmin>
+
+/** Ask one patient about one visit. 'manual' = nothing went out: no
+ *  conversation, or the 24h window is closed and there is no template. */
+async function deliverFollowup(
+  db: Db,
+  args: {
+    accountId: string
+    settings: ReturnType<typeof settingsFromRow>
+    ownerUserId: string | null
+    appt: { id: unknown; contact_id: unknown; patient_name: unknown; ends_at: unknown }
+    now: Date
+    respectRepeatGap: boolean
+  },
+): Promise<FollowupStatus> {
+  const { accountId, settings, ownerUserId, appt, now } = args
+  const contactId = appt.contact_id as string
+  const zNow = utcToZoned(now, settings.timezone)
+  try {
+    if (args.respectRepeatGap) {
+      const { data: recent } = await db
+        .from('appointments')
+        .select('id')
+        .eq('account_id', accountId)
+        .eq('contact_id', contactId)
+        .neq('id', appt.id)
+        .in('followup_status', ['sent', 'positive', 'negative'])
+        .gt('followup_sent_at', new Date(now.getTime() - REPEAT_GAP_MS).toISOString())
+        .limit(1)
+      if (recent && recent.length > 0) return 'skipped'
+    }
+
+    const { data: conv } = await db
+      .from('conversations')
+      .select('id, last_inbound_at')
+      .eq('account_id', accountId)
+      .eq('contact_id', contactId)
+      .order('last_message_at', { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle()
+    if (!conv || !ownerUserId) return 'manual'
+
+    const lastInbound = conv.last_inbound_at
+      ? new Date(conv.last_inbound_at as string).getTime()
+      : 0
+    const windowOpen = now.getTime() - lastInbound < SESSION_WINDOW_MS
+    const base = {
+      accountId,
+      userId: ownerUserId,
+      conversationId: conv.id as string,
+      contactId,
+    }
+    const name = appt.patient_name as string
+    if (windowOpen) {
+      const sameDay = utcToZoned(appt.ends_at as string, settings.timezone).day === zNow.day
+      await engineSendText({
+        ...base,
+        text: followupQuestion(settings.followupMessages, name, sameDay),
+        aiGenerated: true,
+      })
+      return 'sent'
+    }
+    if (settings.followupTemplateName) {
+      // Template body: {{1}} first name.
+      await engineSendTemplate({
+        ...base,
+        templateName: settings.followupTemplateName,
+        language: settings.reminderTemplateLanguage,
+        params: [name.trim().split(/\s+/)[0] || 'paciente'],
+      })
+      return 'sent'
+    }
+    return 'manual'
+  } catch (err) {
+    console.error('[agenda] follow-up send failed:', err)
+    return 'failed'
+  }
+}
+
+/**
+ * Ask how the visit went right now, on the team's request — no waiting
+ * for the hours after the visit, the daytime hours or the 30-day gap.
+ */
+export async function sendFollowupNow(
+  accountId: string,
+  appointmentId: string,
+  now: Date = new Date(),
+): Promise<{ ok: boolean; status?: string; error?: string }> {
+  const db = supabaseAdmin()
+  const { data: row } = await db
+    .from('agenda_settings')
+    .select('*')
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!row || !row.followup_enabled) {
+    return { ok: false, error: 'Ligue primeiro “Perguntar como foi a consulta pelo WhatsApp” nos horários de atendimento.' }
+  }
+  const { data: appt } = await db
+    .from('appointments')
+    .select('id, contact_id, patient_name, ends_at, status')
+    .eq('account_id', accountId)
+    .eq('id', appointmentId)
+    .maybeSingle()
+  if (!appt) return { ok: false, error: 'Consulta não encontrada.' }
+  if (!appt.contact_id) {
+    return { ok: false, error: 'Esta consulta não está vinculada a um paciente do cadastro.' }
+  }
+  if (appt.status !== 'done') {
+    return { ok: false, error: 'A pergunta só vale para consulta com situação “Realizada”. Salve a consulta assim antes.' }
+  }
+  const { data: wa } = await db
+    .from('whatsapp_config')
+    .select('user_id')
+    .eq('account_id', accountId)
+    .maybeSingle()
+
+  await db.from('appointments').update({ followup_sent_at: now.toISOString() }).eq('id', appt.id)
+  const status = await deliverFollowup(db, {
+    accountId,
+    settings: settingsFromRow(row),
+    ownerUserId: (wa?.user_id as string | undefined) ?? null,
+    appt,
+    now,
+    respectRepeatGap: false,
+  })
+  await db.from('appointments').update({ followup_status: status }).eq('id', appt.id)
+  return { ok: status === 'sent', status }
 }
