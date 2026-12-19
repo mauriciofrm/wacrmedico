@@ -3,6 +3,7 @@ import {
   attemptBucket,
   attemptLine,
   chunk,
+  cleanPipelineMoves,
   daysAgoLabel,
   summarizeAttempts,
   type AttemptRow,
@@ -81,5 +82,20 @@ describe('chunk', () => {
   it('splits a list', () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]])
     expect(chunk([], 2)).toEqual([])
+  })
+})
+
+describe('cleanPipelineMoves', () => {
+  const stage = '0b0f1a52-6c1e-4b5e-9a57-0d3a3f1f8c11'
+
+  it('keeps known statuses that point at a stage', () => {
+    expect(
+      cleanPipelineMoves({ scheduled: stage, done: '', other: stage, confirmed: 'x' }),
+    ).toEqual({ scheduled: stage })
+  })
+
+  it('reads nothing from a bad value', () => {
+    expect(cleanPipelineMoves(null)).toEqual({})
+    expect(cleanPipelineMoves([stage])).toEqual({})
   })
 })

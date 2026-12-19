@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { GoogleCalendarSection } from "./google-calendar-section";
+import { PipelineMovesSection } from "./pipeline-moves-section";
 import {
   brazilHolidays,
   REVIEW_MESSAGES_MAX,
@@ -629,6 +630,8 @@ export function ScheduleDialog({
               </div>
             )}
           </section>
+
+          <PipelineMovesSection open={open} />
 
           <GoogleCalendarSection open={open} onChanged={onSaved} />
 

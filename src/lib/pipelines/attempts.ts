@@ -112,3 +112,27 @@ export function chunk<T>(items: T[], size: number): T[][] {
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
   return out
 }
+
+// ---- appointment → pipeline stage ---------------------------
+
+/** Appointment statuses that can move a card, in the order shown. */
+export const MOVE_EVENTS: { status: string; label: string; hint: string }[] = [
+  { status: 'scheduled', label: 'Consulta marcada', hint: 'pela equipe ou pelo agente de IA' },
+  { status: 'confirmed', label: 'Presença confirmada', hint: 'o paciente respondeu ao lembrete' },
+  { status: 'done', label: 'Consulta realizada', hint: 'marcada como realizada na Agenda' },
+  { status: 'no_show', label: 'Paciente faltou', hint: 'marcada como falta na Agenda' },
+  { status: 'cancelled', label: 'Consulta cancelada', hint: 'cancelada na Agenda' },
+]
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Keep only known statuses pointing at something shaped like an id. */
+export function cleanPipelineMoves(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out
+  for (const { status } of MOVE_EVENTS) {
+    const stage = (value as Record<string, unknown>)[status]
+    if (typeof stage === 'string' && UUID.test(stage)) out[status] = stage
+  }
+  return out
+}
