@@ -52,7 +52,7 @@ export interface AgendaForAi {
   /** Next appointment of this patient still waiting for a confirmation. */
   pendingConfirmation: { id: string; label: string } | null
   /** Past appointment whose "how did it go?" question awaits an answer. */
-  pendingFeedback: { id: string; label: string } | null
+  pendingFeedback: { id: string; label: string; patientName?: string } | null
   now: Date
 }
 
@@ -136,7 +136,7 @@ export async function loadAgendaForAi(
     // null data, i.e. "nothing asked".
     db
       .from('appointments')
-      .select('id, starts_at, location')
+      .select('id, starts_at, location, patient_name')
       .eq('account_id', accountId)
       .eq('contact_id', contactId)
       .eq('followup_status', 'sent')
@@ -173,7 +173,14 @@ export async function loadAgendaForAi(
     upcoming,
     pendingConfirmation: waiting ? { id: waiting.id as string, label: label(waiting) } : null,
     pendingFeedback:
-      asked && asked.length > 0 ? { id: asked[0].id as string, label: label(asked[0]) } : null,
+      asked && asked.length > 0
+        ? {
+            id: asked[0].id as string,
+            label: label(asked[0]),
+            patientName:
+              typeof asked[0].patient_name === 'string' ? asked[0].patient_name : '',
+          }
+        : null,
     now,
   }
 }

@@ -552,7 +552,8 @@ export function ScheduleDialog({
                       gostou, o agente agradece e envia uma delas em seguida, exatamente como
                       está escrita, com as quebras de linha. Havendo mais de uma, elas se
                       alternam. Para negrito no WhatsApp, coloque o trecho entre asteriscos:
-                      *assim*. O link de avaliação entra no lugar de {"{link}"} ou, se você
+                      *assim*. Use {"{nome}"} onde
+                      deve aparecer o primeiro nome do paciente. O link de avaliação entra no lugar de {"{link}"} ou, se você
                       não usar {"{link}"}, em uma linha no final. Sem nenhuma mensagem aqui,
                       o agente escreve o convite com as próprias palavras.
                     </p>

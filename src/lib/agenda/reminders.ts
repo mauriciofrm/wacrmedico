@@ -75,7 +75,7 @@ export function renderReminderMessage(
   const first = args.patientName.trim().split(/\s+/)[0] || ''
   return template
     .replace(/\r\n?/g, '\n')
-    .replace(/\{nome\}/gi, first)
+    .replace(first ? /\{nome\}/gi : /,?[ \t]*\{nome\}/gi, first)
     .replace(/\{data\}/gi, whenLabel(args.day, args.today))
     .replace(/\{hora\}/gi, args.time)
     .replace(/\{local\}/gi, args.location ?? '')

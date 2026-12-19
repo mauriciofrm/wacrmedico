@@ -103,6 +103,15 @@ describe('review invitation texts', () => {
     expect(renderReviewMessage(`Avalie: ${link}`, link)).toBe(`Avalie: ${link}`)
   })
 
+  it('calls the patient by the first name', () => {
+    expect(renderReviewMessage('Olá, {nome}!\nAvalie a gente', '', 'Maria da Silva')).toBe(
+      'Olá, Maria!\nAvalie a gente',
+    )
+    expect(renderReviewMessage('Olá, {nome}!\nAvalie a gente', '', '')).toBe(
+      'Olá!\nAvalie a gente',
+    )
+  })
+
   it('works without a link', () => {
     expect(renderReviewMessage('Avalie a gente\n{link}', '')).toBe('Avalie a gente')
     expect(renderReviewMessage('Avalie a gente', '')).toBe('Avalie a gente')

@@ -295,7 +295,11 @@ export async function dispatchInboundToAiReply(
       if (ownInvite) {
         // The clinic wrote the invitation: it goes out as its own
         // message, word for word, after the thanks.
-        reviewInvite = renderReviewMessage(ownInvite, agenda.settings.reviewLink)
+        reviewInvite = renderReviewMessage(
+          ownInvite,
+          agenda.settings.reviewLink,
+          agenda.pendingFeedback.patientName ?? '',
+        )
         text = text || FEEDBACK_THANKS_TEXT
       } else {
         text = withReviewLink(text || FEEDBACK_THANKS_TEXT, agenda.settings.reviewLink)

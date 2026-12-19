@@ -227,11 +227,22 @@ export function pickReviewMessage(
 /**
  * The invitation exactly as the clinic wrote it, with the review link
  * in place of `{link}` — or on a line of its own at the end when the
- * text has no `{link}` and does not already carry the link.
+ * text has no `{link}` and does not already carry the link. `{nome}`
+ * becomes the patient's first name.
  */
-export function renderReviewMessage(template: string, reviewLink: string): string {
+export function renderReviewMessage(
+  template: string,
+  reviewLink: string,
+  patientName: string = '',
+): string {
   const link = reviewLink.trim()
-  const text = template.replace(/\r\n?/g, '\n').trim()
+  const first = patientName.trim().split(/\s+/)[0] || ''
+  // `{nome}` is the patient's first name. With no name on file, drop
+  // it together with the comma or space that led up to it.
+  const text = template
+    .replace(/\r\n?/g, '\n')
+    .replace(first ? /\{nome\}/gi : /,?[ \t]*\{nome\}/gi, first)
+    .trim()
   if (/\{link\}/i.test(text)) {
     return text.replace(/\{link\}/gi, link).replace(/[ \t]+$/gm, '').trim()
   }
