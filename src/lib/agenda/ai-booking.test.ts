@@ -15,6 +15,16 @@ describe('isClearYes', () => {
       'Tá confirmado, obrigada',
       '👍',
       'com certeza',
+      'confirmo',
+      'Confirmado',
+      'vou sim',
+      'Vou sim 😊🙏',
+      'confirmo ✅',
+      'Confirmado!! ❤️',
+      'vou',
+      'Claro, estarei aí 😉',
+      'blz',
+      '✅ confirmada',
     ]) {
       expect(isClearYes(text), text).toBe(true)
     }
@@ -30,6 +40,9 @@ describe('isClearYes', () => {
       'quanto custa a consulta',
       'oi',
       'simone vai comigo',
+      'vou tentar, mas talvez atrase',
+      'não vou',
+      '😢',
       '',
       'sim eu vou e queria aproveitar para perguntar sobre a receita do remedio novo',
     ]) {

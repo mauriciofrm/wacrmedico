@@ -494,7 +494,7 @@ export const ANSWER_ONLY_PROMPT =
   'RESTRICTED MODE — the clinic\'s general chat assistant is switched off for this conversation right now; a person answers it. Your ONLY job is to recognise the patient\'s answer to the automatic message described above (the attendance confirmation and/or the post-visit question) and respond to it exactly as instructed there. Do not answer questions, do not give information, do not offer times. If the latest message is anything other than that answer, reply with exactly [[HANDOFF]] and nothing else.'
 
 const YES_WORDS =
-  /\b(sim|confirmo|confirmado|confirmada|confirmar|confirmadissimo|estarei|irei|vou sim|com certeza|ok|okay|certo|combinado|pode confirmar|ta confirmado|esta confirmado|presenca confirmada)\b/
+  /\b(sim|confirmo|confirmado|confirmada|confirmar|confirmadissimo|estarei|irei|vou|vou sim|claro|com certeza|ok|okay|certo|tudo certo|combinado|fechado|beleza|blz|positivo|presente|pode sim|pode confirmar|ta confirmado|esta confirmado|presenca confirmada)\b/
 const NOT_A_PLAIN_YES =
   /\b(nao|nunca|infelizmente|remarcar|remarca|desmarcar|desmarca|cancelar|cancela|adiar|mudar|trocar|outro dia|outra data|outro horario|talvez|acho|mas|porem|so que|duvida|quanto|como|onde|qual|quando)\b/
 
