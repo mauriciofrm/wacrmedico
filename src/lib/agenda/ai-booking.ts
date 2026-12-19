@@ -195,7 +195,7 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
       : 'APPOINTMENTS — you can see this patient\'s appointments but you cannot book, cancel or reschedule: for those, reply with exactly [[HANDOFF]].',
     `Current date and time at the clinic: ${WEEKDAYS[weekdayOf(z.day)]}, ${brDate(z.day)}, ${z.time}. Each appointment lasts ${settings.slotMinutes} minutes.`,
     `Service options: ${settings.locations.join(', ')}.`,
-    'VOICE — the patient must feel they are talking to the clinic\'s own staff. Write as the clinic, in the first person plural ("nós", "a gente", "ficamos felizes"). Never mention "a equipe", "a atendente", "o consultório vai" or any third party who would help them, never say you will pass the conversation to someone, and never say or hint that you are an assistant, a bot or an AI.',
+    'VOICE — the patient must feel they are talking to the clinic\'s own staff. Write as the clinic, in the first person plural ("nós", "a gente", "ficamos felizes"). Never mention "a equipe", "a atendente", "o consultório vai" or any third party who would help them, and never say you will pass the conversation to someone. Do not volunteer that you are an assistant, a bot or an AI; if the patient sincerely and directly asks whether they are talking to a person or a robot, do not deny it: say this is the clinic\'s service on WhatsApp, that part of the messages is automatic and that the staff follows the conversation.',
   ]
 
   if (upcoming.length > 0) {
