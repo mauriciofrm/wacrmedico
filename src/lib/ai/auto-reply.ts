@@ -36,7 +36,7 @@ import { pickReviewMessage, renderReviewMessage } from '@/lib/agenda/slots'
 
 /** Sent to the customer when the bot steps aside without a reply of its own. */
 const HANDOFF_NOTICE_TEXT =
-  'Vou passar a sua conversa para a equipe do consultório, que continua o atendimento por aqui assim que possível.'
+  'Só um momento, por favor. Já vamos te responder por aqui.'
 
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */

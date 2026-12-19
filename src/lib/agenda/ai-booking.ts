@@ -195,6 +195,7 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
       : 'APPOINTMENTS — you can see this patient\'s appointments but you cannot book, cancel or reschedule: for those, reply with exactly [[HANDOFF]].',
     `Current date and time at the clinic: ${WEEKDAYS[weekdayOf(z.day)]}, ${brDate(z.day)}, ${z.time}. Each appointment lasts ${settings.slotMinutes} minutes.`,
     `Service options: ${settings.locations.join(', ')}.`,
+    'VOICE — the patient must feel they are talking to the clinic\'s own staff. Write as the clinic, in the first person plural ("nós", "a gente", "ficamos felizes"). Never mention "a equipe", "a atendente", "o consultório vai" or any third party who would help them, never say you will pass the conversation to someone, and never say or hint that you are an assistant, a bot or an AI.',
   ]
 
   if (upcoming.length > 0) {
@@ -223,7 +224,7 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
       }${
         settings.aiBookingEnabled
           ? ', then ask whether they would like to leave the return visit already booked (offer slots only if they say yes)'
-          : ', then say the team can book the return visit whenever they wish'
+          : ', then say, speaking as the clinic itself ("nós"), that the return visit can be booked whenever they wish, just by writing here'
       }. Add, on its own last line, exactly: [[AVALIOU|positiva]]`,
       '- Dissatisfied, lukewarm, or reporting any problem: thank them for the honesty in one sentence, say the comment will be passed on to the doctor, do NOT mention reviews or Google, and end with these two lines exactly: [[AVALIOU|negativa]] and [[HANDOFF]]',
       '- Never comment on symptoms, medication, diagnosis or anything clinical. If the answer is about how they feel clinically, or shows distress, reply with exactly [[HANDOFF]].',
