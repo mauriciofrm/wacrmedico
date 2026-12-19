@@ -26,6 +26,8 @@ import {
   bookingConfirmationText,
   buildAgendaPrompt,
   loadAgendaForAi,
+  loadAgendaAwaitingAnswer,
+  ANSWER_ONLY_PROMPT,
   parseBooking,
   type AgendaForAi,
 } from '@/lib/agenda/ai-booking'
@@ -83,17 +85,24 @@ export async function dispatchInboundToAiReply(
     const db = supabaseAdmin()
 
     const config = await loadAiConfig(db, accountId)
-    if (!config || !config.autoReplyEnabled) return
+    if (!config) return
 
-    // Optional days and hours for the bot. Outside them the message
-    // waits in the inbox for a person. A missing column (migration 070
-    // not run) or any error reads as "no schedule".
+    // `general` = the bot may talk about anything. When it is closed —
+    // auto-reply off, outside its hours, a person owns the thread, the
+    // reply cap is spent — the bot still reads ONE thing: the patient's
+    // answer to a message the Agenda sent (reminder, post-visit
+    // question). Those are switched on and off in the Agenda.
+    //
+    // Optional days and hours for the bot. A missing column (migration
+    // 070 not run) or any error reads as "no schedule".
     const { data: scheduleRow } = await db
       .from('ai_configs')
       .select('auto_reply_schedule')
       .eq('account_id', accountId)
       .maybeSingle()
-    if (!isWithinSchedule(cleanSchedule(scheduleRow?.auto_reply_schedule))) return
+    let general =
+      config.autoReplyEnabled &&
+      isWithinSchedule(cleanSchedule(scheduleRow?.auto_reply_schedule))
 
     // Deterministic, user-configured responders win over the LLM — the
     // caller already excludes messages a Flow consumed. Message-level
@@ -118,8 +127,8 @@ export async function dispatchInboundToAiReply(
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
-    if (conv.assigned_agent_id) return // a human owns this thread
-    if (conv.ai_autoreply_disabled) return // handed off / turned off here
+    if (conv.assigned_agent_id) general = false // a human owns this thread
+    if (conv.ai_autoreply_disabled) general = false // handed off / turned off here
     // Someone is answering this chat from the phone (coexistence): two
     // voices in one conversation confuse the patient, so stay quiet
     // for a while. The column is from migration 066; without it the
@@ -127,7 +136,13 @@ export async function dispatchInboundToAiReply(
     if (await answeredFromPhoneRecently(db, conversationId)) return
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
-    if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
+    if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) general = false
+
+    let agenda: AgendaForAi | null = null
+    if (!general) {
+      agenda = await loadAgendaAwaitingAnswer(db, accountId, contactId)
+      if (!agenda) return
+    }
 
     const messages = await buildConversationContext(db, conversationId)
     if (messages.length === 0) return
@@ -154,33 +169,35 @@ export async function dispatchInboundToAiReply(
     // 25 s or when our reply lands, whichever is first, so there's
     // nothing to undo on the handoff / no-text path. Strictly
     // best-effort: a failed indicator must never cost us the reply.
-    if (inboundMessageId) {
+    // Not in answer-only mode: there the bot often stays silent, and
+    // the indicator would also mark the message as read for the team.
+    if (general && inboundMessageId) {
       await showTypingIndicator(db, accountId, inboundMessageId)
     }
 
     // Ground the reply in the account's knowledge base (best-effort).
-    const knowledge = await retrieveKnowledge(
-      db,
-      accountId,
-      config,
-      latestUserMessage(messages),
-    )
+    const knowledge = general
+      ? await retrieveKnowledge(db, accountId, config, latestUserMessage(messages))
+      : []
 
     // Agenda: when the account lets the bot book, show it the free
     // slots. Best-effort — a failing agenda lookup (e.g. migration 061
     // not applied yet) must not cost the customer their reply.
-    let agenda: AgendaForAi | null = null
-    try {
-      agenda = await loadAgendaForAi(db, accountId, contactId)
-    } catch (err) {
-      console.warn('[ai auto-reply] agenda lookup failed (continuing):', err)
+    if (general) {
+      try {
+        agenda = await loadAgendaForAi(db, accountId, contactId)
+      } catch (err) {
+        console.warn('[ai auto-reply] agenda lookup failed (continuing):', err)
+      }
     }
 
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
-      extraSections: agenda ? [buildAgendaPrompt(agenda)] : undefined,
+      extraSections: agenda
+        ? [buildAgendaPrompt(agenda), ...(general ? [] : [ANSWER_ONLY_PROMPT])]
+        : undefined,
     })
 
     const generated = await generateReply({
@@ -192,13 +209,15 @@ export async function dispatchInboundToAiReply(
     // Always strip the booking marker — even with the agenda off, a
     // model that emits one must never leak it to the customer.
     const parsed = parseBooking(generated.text)
+    // Answer-only mode never books.
+    const booking = general ? parsed.booking : null
     let text = parsed.text
     // A reply that was nothing but the marker still has something to
     // say once the booking is recorded below.
     const confirming = parsed.confirm && !!agenda?.pendingConfirmation
     const feedback = agenda?.pendingFeedback ? parsed.feedback : null
     const bookingOnly =
-      !text && !!agenda && (!!parsed.booking || confirming || feedback === 'positive')
+      !text && !!agenda && (!!booking || confirming || feedback === 'positive')
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -213,6 +232,10 @@ export async function dispatchInboundToAiReply(
       model: config.model,
       usage,
     })
+
+    // Answer-only mode: anything that is not that answer is left for
+    // the person attending — no reply, no handoff, nothing changes.
+    if (!general && !confirming && !feedback) return
 
     // A complaint is recorded before the handoff below, so the team
     // sees it on the appointment even though the bot steps aside.
@@ -275,13 +298,14 @@ export async function dispatchInboundToAiReply(
     // another inbound just took the last slot, `claimed` is false and we
     // skip the send. (We consume a slot slightly before the send lands —
     // fail-safe: under-reply rather than over-reply.)
-    const { data: claimed, error: claimErr } = await db.rpc(
-      'claim_ai_reply_slot',
-      {
-        conversation_id: conversationId,
-        max_replies: config.autoReplyMaxPerConversation,
-      },
-    )
+    // The cap bounds the general assistant; a thank-you for a
+    // confirmation or a review is outside it.
+    const { data: claimed, error: claimErr } = general
+      ? await db.rpc('claim_ai_reply_slot', {
+          conversation_id: conversationId,
+          max_replies: config.autoReplyMaxPerConversation,
+        })
+      : { data: true, error: null }
     if (claimErr) {
       // A real error here (vs. losing the cap race) is almost always a
       // deploy issue — e.g. `claim_ai_reply_slot` not EXECUTE-able by the
@@ -298,7 +322,7 @@ export async function dispatchInboundToAiReply(
     let reviewInvite = ''
     if (confirming && agenda?.pendingConfirmation) {
       await confirmFromAi(db, accountId, agenda.pendingConfirmation.id)
-      if (!text && !parsed.booking) text = ATTENDANCE_CONFIRMED_TEXT
+      if (!text && !booking) text = ATTENDANCE_CONFIRMED_TEXT
     }
     if (feedback === 'positive' && agenda?.pendingFeedback) {
       await recordFeedbackFromAi(db, accountId, agenda.pendingFeedback.id, 'positive')
@@ -316,10 +340,10 @@ export async function dispatchInboundToAiReply(
         text = withReviewLink(text || FEEDBACK_THANKS_TEXT, agenda.settings.reviewLink)
       }
     }
-    if (parsed.booking && agenda) {
+    if (booking && agenda) {
       const outcome = await bookFromAi(db, {
         agenda,
-        request: parsed.booking,
+        request: booking,
         accountId,
         userId: configOwnerUserId,
         contactId,

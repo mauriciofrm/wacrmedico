@@ -120,7 +120,8 @@ export function AiScheduleCard({ canEdit }: { canEdit: boolean }) {
         <CardDescription>
           Opcional. Escolha quando o agente responde sozinho, por exemplo fora do
           expediente, no almoço e aos domingos. Fora desses horários ele fica em silêncio e a
-          mensagem espera a equipe na caixa de entrada.
+          mensagem espera a equipe na caixa de entrada. Lembretes de consulta e pós-consulta
+          da Agenda não dependem destes horários.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

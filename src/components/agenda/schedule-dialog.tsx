@@ -403,7 +403,8 @@ export function ScheduleDialog({
                 <span className="block text-xs text-muted-foreground">
                   O agente de IA pergunta se o paciente confirma a presença e marca a
                   consulta como confirmada quando ele responde que sim. Enviado entre 8h
-                  e 20h, só para consultas vinculadas a um paciente do cadastro.
+                  e 20h, só para consultas vinculadas a um paciente do cadastro. Funciona
+                  mesmo com a resposta automática do agente desligada.
                 </span>
               </span>
             </label>
@@ -503,6 +504,7 @@ export function ScheduleDialog({
                   como foi o atendimento. Se o paciente gostou, o agente envia o link de
                   avaliação e convida para marcar o retorno. Se não gostou, a conversa vai
                   para a equipe. Cada paciente recebe no máximo uma pergunta a cada 30 dias.
+                  Funciona mesmo com a resposta automática do agente desligada.
                 </span>
               </span>
             </label>

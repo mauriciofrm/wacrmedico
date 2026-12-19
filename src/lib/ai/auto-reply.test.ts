@@ -10,6 +10,9 @@ const h = vi.hoisted(() => ({
   engineSendText: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
+  loadAgendaAwaitingAnswer: vi.fn(),
+  confirmFromAi: vi.fn(),
+  recordFeedbackFromAi: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -31,6 +34,12 @@ vi.mock('@/lib/flows/meta-send', () => ({
 }))
 vi.mock('@/lib/whatsapp/meta-api', () => ({
   sendTypingIndicator: h.sendTypingIndicator,
+}))
+vi.mock('@/lib/agenda/ai-booking', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/agenda/ai-booking')>()),
+  loadAgendaAwaitingAnswer: h.loadAgendaAwaitingAnswer,
+  confirmFromAi: h.confirmFromAi,
+  recordFeedbackFromAi: h.recordFeedbackFromAi,
 }))
 vi.mock('./admin-client', () => ({
   supabaseAdmin: () => ({
@@ -134,6 +143,9 @@ beforeEach(() => {
     accessToken: 'tok',
   })
   h.sendTypingIndicator.mockResolvedValue(undefined)
+  h.loadAgendaAwaitingAnswer.mockResolvedValue(null)
+  h.confirmFromAi.mockResolvedValue(undefined)
+  h.recordFeedbackFromAi.mockResolvedValue(undefined)
 })
 
 describe('dispatchInboundToAiReply — eligibility gates', () => {
@@ -348,5 +360,87 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+})
+
+describe('dispatchInboundToAiReply — answer-only mode', () => {
+  // What the Agenda reports when a reminder is waiting for an answer.
+  async function waitingAgenda(extra: Record<string, unknown> = {}) {
+    const { settingsFromRow } = await import('@/lib/agenda/slots')
+    return {
+      settings: { ...settingsFromRow({}), reminderEnabled: true, followupEnabled: true },
+      free: [],
+      upcoming: [],
+      pendingConfirmation: { id: 'appt-1', label: 'segunda-feira, 21/12/2026 às 09:00' },
+      pendingFeedback: null,
+      now: new Date('2026-12-20T15:00:00Z'),
+      ...extra,
+    }
+  }
+
+  it('reads the reminder answer with auto-reply off', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyEnabled: false }))
+    h.loadAgendaAwaitingAnswer.mockResolvedValue(await waitingAgenda())
+    h.generateReply.mockResolvedValue({ text: 'Obrigada!\n[[CONFIRMAR]]', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.confirmFromAi).toHaveBeenCalledWith(expect.anything(), 'acct-1', 'appt-1')
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    expect(h.engineSendText.mock.calls[0][0].text).toBe('Obrigada!')
+    // No reply slot is spent, no knowledge lookup, no typing indicator.
+    expect(h.state.rpcCalls).toEqual([])
+    expect(h.retrieveKnowledge).not.toHaveBeenCalled()
+    expect(h.sendTypingIndicator).not.toHaveBeenCalled()
+    const systemPrompt = h.generateReply.mock.calls[0][0].systemPrompt as string
+    expect(systemPrompt).toContain('RESTRICTED MODE')
+  })
+
+  it('reads it too when a person owns the thread', async () => {
+    h.state.conv = { assigned_agent_id: 'agent-9', ai_autoreply_disabled: true, ai_reply_count: 9 }
+    h.loadAgendaAwaitingAnswer.mockResolvedValue(await waitingAgenda())
+    h.generateReply.mockResolvedValue({ text: '[[CONFIRMAR]]', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.confirmFromAi).toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('stays silent and changes nothing when the message is something else', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyEnabled: false }))
+    h.loadAgendaAwaitingAnswer.mockResolvedValue(await waitingAgenda())
+    h.generateReply.mockResolvedValue({ text: '', handoff: true })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.confirmFromAi).not.toHaveBeenCalled()
+    expect(h.state.updates).toEqual([])
+  })
+
+  it('never books, even if the model emits a booking', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyEnabled: false }))
+    h.loadAgendaAwaitingAnswer.mockResolvedValue(await waitingAgenda())
+    h.generateReply.mockResolvedValue({
+      text: 'Marcado!\n[[AGENDAR|2026-12-22|10:00|Online|Maria]]',
+      handoff: false,
+    })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('thanks a satisfied patient and records the feedback', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyEnabled: false }))
+    h.loadAgendaAwaitingAnswer.mockResolvedValue(
+      await waitingAgenda({
+        pendingConfirmation: null,
+        pendingFeedback: { id: 'appt-2', label: 'sexta-feira, 18/12/2026 às 09:00', patientName: 'Maria' },
+      }),
+    )
+    h.generateReply.mockResolvedValue({ text: 'Que bom!\n[[AVALIOU|positiva]]', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.recordFeedbackFromAi).toHaveBeenCalledWith(expect.anything(), 'acct-1', 'appt-2', 'positive')
+    expect(h.engineSendText).toHaveBeenCalled()
+  })
+
+  it('does nothing with auto-reply off and no answer awaited', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyEnabled: false }))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.generateReply).not.toHaveBeenCalled()
   })
 })

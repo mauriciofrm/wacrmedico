@@ -461,6 +461,11 @@ export function AiConfig() {
                 <p className="text-xs text-muted-foreground">
                   {t('autoReplyDesc')}
                 </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Desligada, o agente não atende as conversas, mas continua lendo a
+                  resposta do paciente ao lembrete de consulta e à pergunta de
+                  pós-consulta, se essas opções estiverem ligadas na Agenda.
+                </p>
               </div>
               <Switch
                 checked={autoReplyEnabled}

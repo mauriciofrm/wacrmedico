@@ -434,3 +434,61 @@ export const FEEDBACK_THANKS_TEXT = 'Obrigada por contar como foi. Ficamos feliz
 
 export const BOOKING_UNAVAILABLE_TEXT =
   'Esse horário acabou de ficar indisponível. Posso te passar outras opções de dia e horário?'
+
+/** Was the attendance reminder already sent for this appointment? Any
+ *  failure reads as "no". */
+export async function reminderWasSent(
+  db: SupabaseClient,
+  accountId: string,
+  appointmentId: string,
+): Promise<boolean> {
+  try {
+    const { data, error } = await db
+      .from('appointments')
+      .select('id')
+      .eq('id', appointmentId)
+      .eq('account_id', accountId)
+      .not('reminder_sent_at', 'is', null)
+      .maybeSingle()
+    return !error && Boolean(data)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The agenda reduced to "an automatic message is waiting for this
+ * patient's answer": a reminder that was sent, or the post-visit
+ * question. Null when nothing is waiting. Used when the general chat
+ * assistant is off, so the bot reads that one answer and nothing else.
+ */
+export async function loadAgendaAwaitingAnswer(
+  db: SupabaseClient,
+  accountId: string,
+  contactId: string,
+): Promise<AgendaForAi | null> {
+  try {
+    const agenda = await loadAgendaForAi(db, accountId, contactId)
+    if (!agenda) return null
+    let pendingConfirmation = agenda.settings.reminderEnabled ? agenda.pendingConfirmation : null
+    if (pendingConfirmation && !(await reminderWasSent(db, accountId, pendingConfirmation.id))) {
+      pendingConfirmation = null
+    }
+    const pendingFeedback = agenda.settings.followupEnabled ? agenda.pendingFeedback : null
+    if (!pendingConfirmation && !pendingFeedback) return null
+    return {
+      ...agenda,
+      settings: { ...agenda.settings, aiBookingEnabled: false },
+      free: [],
+      pendingConfirmation,
+      pendingFeedback,
+    }
+  } catch (err) {
+    console.warn('[agenda] awaiting-answer lookup failed:', err)
+    return null
+  }
+}
+
+/** Appended to the agenda prompt when only that answer may be read. */
+export const ANSWER_ONLY_PROMPT =
+  'RESTRICTED MODE — the clinic\'s general chat assistant is switched off for this conversation right now; a person answers it. Your ONLY job is to recognise the patient\'s answer to the automatic message described above (the attendance confirmation and/or the post-visit question) and respond to it exactly as instructed there. Do not answer questions, do not give information, do not offer times. If the latest message is anything other than that answer, reply with exactly [[HANDOFF]] and nothing else.'
