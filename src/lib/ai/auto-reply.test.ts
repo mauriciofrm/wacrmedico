@@ -438,6 +438,23 @@ describe('dispatchInboundToAiReply — answer-only mode', () => {
     expect(h.engineSendText).toHaveBeenCalled()
   })
 
+  it('confirms a plain "sim" without the AI, even with the assistant off', async () => {
+    h.loadAiConfig.mockResolvedValue(null)
+    h.loadAgendaAwaitingAnswer.mockResolvedValue(await waitingAgenda())
+    await dispatchInboundToAiReply({ ...ARGS, inboundText: 'sim, confirmo' })
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.confirmFromAi).toHaveBeenCalledWith(expect.anything(), 'acct-1', 'appt-1')
+    expect(h.engineSendText.mock.calls[0][0].text).toContain('confirmada')
+  })
+
+  it('leaves an unclear answer alone when the assistant is off', async () => {
+    h.loadAiConfig.mockResolvedValue(null)
+    h.loadAgendaAwaitingAnswer.mockResolvedValue(await waitingAgenda())
+    await dispatchInboundToAiReply({ ...ARGS, inboundText: 'preciso remarcar' })
+    expect(h.confirmFromAi).not.toHaveBeenCalled()
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
   it('does nothing with auto-reply off and no answer awaited', async () => {
     h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyEnabled: false }))
     await dispatchInboundToAiReply(ARGS)

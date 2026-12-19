@@ -205,7 +205,7 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
 
   if (pendingConfirmation) {
     lines.push(
-      `The appointment on ${pendingConfirmation.label} is waiting for the patient to confirm attendance (a reminder may have just been sent). If the patient confirms they will attend — "sim", "confirmo", "estarei lá" and similar — thank them in one short sentence and add, on its own last line, exactly: [[CONFIRMAR]]. If they say they cannot attend or ask for another date, reply with exactly [[HANDOFF]].`,
+      `The appointment on ${pendingConfirmation.label} is waiting for the patient to confirm attendance (a reminder may have just been sent). If the patient confirms they will attend — "sim", "confirmo", "estarei lá" and similar — thank them in one short sentence and add, on its own last line, exactly: [[CONFIRMAR]]. This is not booking: it applies even if other instructions say only the team confirms appointments. If they say they cannot attend or ask for another date, reply with exactly [[HANDOFF]].`,
     )
   }
 
@@ -492,3 +492,29 @@ export async function loadAgendaAwaitingAnswer(
 /** Appended to the agenda prompt when only that answer may be read. */
 export const ANSWER_ONLY_PROMPT =
   'RESTRICTED MODE — the clinic\'s general chat assistant is switched off for this conversation right now; a person answers it. Your ONLY job is to recognise the patient\'s answer to the automatic message described above (the attendance confirmation and/or the post-visit question) and respond to it exactly as instructed there. Do not answer questions, do not give information, do not offer times. If the latest message is anything other than that answer, reply with exactly [[HANDOFF]] and nothing else.'
+
+const YES_WORDS =
+  /\b(sim|confirmo|confirmado|confirmada|confirmar|confirmadissimo|estarei|irei|vou sim|com certeza|ok|okay|certo|combinado|pode confirmar|ta confirmado|esta confirmado|presenca confirmada)\b/
+const NOT_A_PLAIN_YES =
+  /\b(nao|nunca|infelizmente|remarcar|remarca|desmarcar|desmarca|cancelar|cancela|adiar|mudar|trocar|outro dia|outra data|outro horario|talvez|acho|mas|porem|so que|duvida|quanto|como|onde|qual|quando)\b/
+
+/**
+ * Is this message a plain "yes, I will be there"? Deliberately strict:
+ * short, with a yes word, no question and nothing that hints at a
+ * change of plans. Anything less clear is left to the AI or the team.
+ */
+export function isClearYes(text: string): boolean {
+  if (/[?]/.test(text)) return false
+  const thumbsUp = /\u{1F44D}/u.test(text)
+  const plain = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!plain) return thumbsUp
+  if (plain.split(' ').length > 8) return false
+  if (NOT_A_PLAIN_YES.test(plain)) return false
+  return YES_WORDS.test(plain) || thumbsUp
+}

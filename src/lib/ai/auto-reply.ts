@@ -27,6 +27,7 @@ import {
   buildAgendaPrompt,
   loadAgendaForAi,
   loadAgendaAwaitingAnswer,
+  isClearYes,
   ANSWER_ONLY_PROMPT,
   parseBooking,
   type AgendaForAi,
@@ -49,6 +50,9 @@ interface DispatchArgs {
    *  a typing indicator (which also marks it read) is shown while the
    *  reply is generated. Optional so older callers keep working. */
   inboundMessageId?: string
+  /** The customer's text. Lets a plain "sim" to a reminder be read
+   *  without the AI. Optional so older callers keep working. */
+  inboundText?: string
 }
 
 /**
@@ -79,13 +83,15 @@ export async function dispatchInboundToAiReply(
     contactId,
     configOwnerUserId,
     inboundMessageId,
+    inboundText,
   } = args
 
   try {
     const db = supabaseAdmin()
 
+    // Null when the assistant is off or not set up. The Agenda's
+    // reminder can still be confirmed below, without the AI.
     const config = await loadAiConfig(db, accountId)
-    if (!config) return
 
     // `general` = the bot may talk about anything. When it is closed —
     // auto-reply off, outside its hours, a person owns the thread, the
@@ -101,8 +107,17 @@ export async function dispatchInboundToAiReply(
       .eq('account_id', accountId)
       .maybeSingle()
     let general =
+      !!config &&
       config.autoReplyEnabled &&
       isWithinSchedule(cleanSchedule(scheduleRow?.auto_reply_schedule))
+
+    // With the general assistant off by configuration, a plain "sim"
+    // to a reminder is settled here, before the gates below: they
+    // exist to keep the LLM out of the way, not the Agenda.
+    if (!general && inboundText && isClearYes(inboundText)) {
+      const waiting = await loadAgendaAwaitingAnswer(db, accountId, contactId)
+      if (waiting && (await confirmPlainYes(db, args, waiting))) return
+    }
 
     // Deterministic, user-configured responders win over the LLM — the
     // caller already excludes messages a Flow consumed. Message-level
@@ -136,13 +151,18 @@ export async function dispatchInboundToAiReply(
     if (await answeredFromPhoneRecently(db, conversationId)) return
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
-    if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) general = false
+    if (config && conv.ai_reply_count >= config.autoReplyMaxPerConversation) general = false
 
     let agenda: AgendaForAi | null = null
     if (!general) {
       agenda = await loadAgendaAwaitingAnswer(db, accountId, contactId)
       if (!agenda) return
+      // A plain "sim" to a reminder needs no AI: record it and thank
+      // the patient. This keeps confirmations working whatever the
+      // assistant's state, model or instructions.
+      if (await confirmPlainYes(db, args, agenda)) return
     }
+    if (!config) return
 
     const messages = await buildConversationContext(db, conversationId)
     if (messages.length === 0) return
@@ -377,6 +397,28 @@ export async function dispatchInboundToAiReply(
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
+}
+
+/** Record a plain "sim" to a reminder and thank the patient. False
+ *  when there is no reminder waiting or the text is not a plain yes. */
+async function confirmPlainYes(
+  db: ReturnType<typeof supabaseAdmin>,
+  args: DispatchArgs,
+  agenda: AgendaForAi,
+): Promise<boolean> {
+  if (!agenda.pendingConfirmation || !args.inboundText || !isClearYes(args.inboundText)) {
+    return false
+  }
+  await confirmFromAi(db, args.accountId, agenda.pendingConfirmation.id)
+  await engineSendText({
+    accountId: args.accountId,
+    userId: args.configOwnerUserId,
+    conversationId: args.conversationId,
+    contactId: args.contactId,
+    text: ATTENDANCE_CONFIRMED_TEXT,
+    aiGenerated: true,
+  })
+  return true
 }
 
 /** True when someone typed a reply to this chat on the phone within
