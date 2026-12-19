@@ -474,6 +474,12 @@ export function AppointmentDialog({
                 </label>
               ))}
             </div>
+            {onPlan && (
+              <p className="text-xs text-muted-foreground">
+                Ao marcar como realizada, esta consulta entra sozinha na contagem do plano do
+                paciente, na aba Planos.
+              </p>
+            )}
           </fieldset>
 
           <div className="grid gap-2">

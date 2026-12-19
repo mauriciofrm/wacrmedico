@@ -7,7 +7,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   SETUP_HINT,
   brDate,
@@ -17,37 +16,62 @@ import {
   selectClass,
 } from "@/components/clinic/shared";
 import { Panel } from "@/components/clinic/panel";
+import { NewPlanForm } from "@/components/clinic/plans/new-plan-form";
+import { PlanCard } from "@/components/clinic/plans/plan-card";
+import { PlanTypesPanel, PsychologistsPanel } from "@/components/clinic/plans/plan-settings";
+import {
+  FINANCE_LABEL,
+  planFinance,
+  type Charge,
+  type FinanceState,
+  type Plan,
+  type PlanSession,
+  type PlanStatus,
+  type PlanType,
+  type Psychologist,
+} from "@/lib/clinic/plans";
 
-type PlanKind = "acompanhamento" | "emagrecimento";
+const EXTRAS_HINT =
+  "Para usar tipos de plano, contagem de consultas, valor contratado e repasse ao psicólogo, execute o arquivo planos-acompanhamento.sql no SQL Editor do Supabase.";
 
-interface Plan {
-  id: string;
-  patient_name: string;
-  kind: PlanKind;
-  starts_on: string | null;
-  ends_on: string | null;
-  status: "active" | "ended";
-  notes: string | null;
-}
+const BASE_COLUMNS = "id, contact_id, patient_name, kind, starts_on, ends_on, status, notes";
+const EXTRA_COLUMNS =
+  "plan_type_id, doctor_visits, psych_sessions, contract_value, installments_planned, payment_method, psychologist_id, psych_pay_status, psych_pay_on, psych_pay_amount";
 
-interface Charge {
-  id: string;
-  plan_id: string | null;
-  patient_name: string;
-  description: string | null;
-  amount: number;
-  due_on: string;
-  paid_at: string | null;
-}
-
-const KINDS: { kind: PlanKind; title: string }[] = [
-  { kind: "acompanhamento", title: "Planos de acompanhamento" },
-  { kind: "emagrecimento", title: "Plano de emagrecimento" },
+const TABS: { status: PlanStatus; label: string }[] = [
+  { status: "new", label: "Planos novos" },
+  { status: "active", label: "Em andamento" },
+  { status: "ended", label: "Finalizados" },
 ];
 
-function parseAmount(raw: string): number | null {
-  const n = Number(raw.replace(/\./g, "").replace(",", "."));
-  return raw.trim() && Number.isFinite(n) && n > 0 ? n : null;
+const FINANCE_FILTERS: FinanceState[] = ["ok", "today", "late", "settled"];
+
+function num(value: unknown): number | null {
+  return value == null ? null : Number(value);
+}
+
+/** Rows from an older database come without the newer columns. */
+function toPlan(row: Record<string, unknown>): Plan {
+  return {
+    id: row.id as string,
+    contact_id: (row.contact_id as string | null) ?? null,
+    patient_name: row.patient_name as string,
+    kind: row.kind as Plan["kind"],
+    starts_on: (row.starts_on as string | null) ?? null,
+    ends_on: (row.ends_on as string | null) ?? null,
+    status: row.status as PlanStatus,
+    notes: (row.notes as string | null) ?? null,
+    plan_type_id: (row.plan_type_id as string | null) ?? null,
+    doctor_visits: Number(row.doctor_visits ?? 0),
+    psych_sessions: Number(row.psych_sessions ?? 0),
+    contract_value: num(row.contract_value),
+    installments_planned: num(row.installments_planned),
+    payment_method: (row.payment_method as string | null) ?? null,
+    psychologist_id: (row.psychologist_id as string | null) ?? null,
+    psych_pay_status: (row.psych_pay_status as Plan["psych_pay_status"]) ?? "pending",
+    psych_pay_on: (row.psych_pay_on as string | null) ?? null,
+    psych_pay_amount: num(row.psych_pay_amount),
+  };
 }
 
 export default function PlanosPage() {
@@ -58,43 +82,62 @@ export default function PlanosPage() {
 
   const [plans, setPlans] = useState<Plan[]>([]);
   const [charges, setCharges] = useState<Charge[]>([]);
+  const [sessions, setSessions] = useState<PlanSession[]>([]);
+  const [types, setTypes] = useState<PlanType[]>([]);
+  const [psychologists, setPsychologists] = useState<Psychologist[]>([]);
   const [missing, setMissing] = useState(false);
-  const [showEnded, setShowEnded] = useState(false);
+  // False while the database lacks planos-acompanhamento.sql.
+  const [extras, setExtras] = useState(true);
+  const [loaded, setLoaded] = useState(false);
 
-  // New-plan form
-  const [pName, setPName] = useState("");
-  const [pKind, setPKind] = useState<PlanKind>("acompanhamento");
-  const [pStart, setPStart] = useState(today);
-  const [pEnd, setPEnd] = useState("");
-
-  // New-charge form, open for one plan at a time
-  const [chargeFor, setChargeFor] = useState<string | null>(null);
-  const [cDesc, setCDesc] = useState("");
-  const [cAmount, setCAmount] = useState("");
-  const [cDue, setCDue] = useState(today);
+  const [tab, setTab] = useState<PlanStatus>("active");
+  const [financeFilter, setFinanceFilter] = useState<FinanceState | "">("");
+  const [search, setSearch] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
 
   const load = useCallback(async () => {
     if (!accountId) return;
-    const [p, c] = await Promise.all([
-      supabase
-        .from("patient_plans")
-        .select("id, patient_name, kind, starts_on, ends_on, status, notes")
-        .eq("account_id", accountId)
-        .order("patient_name"),
+    const plansQuery = (columns: string) =>
+      supabase.from("patient_plans").select(columns).eq("account_id", accountId).order("patient_name");
+    const [first, c, s, t, psy] = await Promise.all([
+      plansQuery(`${BASE_COLUMNS}, ${EXTRA_COLUMNS}`),
       supabase
         .from("clinic_charges")
         .select("id, plan_id, patient_name, description, amount, due_on, paid_at")
         .eq("account_id", accountId)
         .order("due_on"),
+      supabase
+        .from("plan_sessions")
+        .select("id, plan_id, kind, number, done_on, appointment_id")
+        .eq("account_id", accountId),
+      supabase
+        .from("plan_types")
+        .select("id, name, doctor_visits, psych_sessions")
+        .eq("account_id", accountId)
+        .order("name"),
+      supabase.from("psychologists").select("id, name, phone").eq("account_id", accountId).order("name"),
     ]);
+
+    let p = first;
+    let hasExtras = !s.error && !t.error && !psy.error;
+    if (p.error && isMissingSchema(p.error.code)) {
+      p = await plansQuery(BASE_COLUMNS);
+      hasExtras = false;
+    }
     const err = p.error ?? c.error;
     if (err) {
       setMissing(isMissingSchema(err.code));
+      if (!isMissingSchema(err.code)) toast.error(`Não foi possível carregar os planos: ${err.message}`);
       return;
     }
     setMissing(false);
-    setPlans((p.data ?? []) as Plan[]);
+    setExtras(hasExtras);
+    setPlans(((p.data ?? []) as unknown as Record<string, unknown>[]).map(toPlan));
     setCharges(((c.data ?? []) as Charge[]).map((x) => ({ ...x, amount: Number(x.amount) })));
+    setSessions(hasExtras ? ((s.data ?? []) as PlanSession[]) : []);
+    setTypes(hasExtras ? ((t.data ?? []) as PlanType[]) : []);
+    setPsychologists(hasExtras ? ((psy.data ?? []) as Psychologist[]) : []);
+    setLoaded(true);
   }, [accountId, supabase]);
 
   useEffect(() => {
@@ -102,71 +145,12 @@ export default function PlanosPage() {
     void load();
   }, [load]);
 
-  async function addPlan(e: React.FormEvent) {
-    e.preventDefault();
-    const name = pName.trim();
-    if (!name || !accountId) return;
-    const { error } = await supabase.from("patient_plans").insert({
-      account_id: accountId,
-      patient_name: name,
-      kind: pKind,
-      starts_on: pStart || null,
-      ends_on: pEnd || null,
-    });
-    if (error) {
-      toast.error(isMissingSchema(error.code) ? SETUP_HINT : `Não foi possível salvar: ${error.message}`);
-      return;
-    }
-    setPName("");
-    setPEnd("");
-    toast.success("Plano cadastrado.");
-    await load();
-  }
-
-  async function setPlanStatus(plan: Plan, status: Plan["status"]) {
-    const { error } = await supabase.from("patient_plans").update({ status }).eq("id", plan.id);
-    if (error) toast.error(`Não foi possível salvar: ${error.message}`);
-    await load();
-  }
-
-  async function addCharge(e: React.FormEvent, plan: Plan) {
-    e.preventDefault();
-    const amount = parseAmount(cAmount);
-    if (!accountId) return;
-    if (amount === null || !cDue) {
-      toast.error("Informe o valor e o vencimento.");
-      return;
-    }
-    const { error } = await supabase.from("clinic_charges").insert({
-      account_id: accountId,
-      plan_id: plan.id,
-      patient_name: plan.patient_name,
-      description: cDesc.trim() || null,
-      amount,
-      due_on: cDue,
-    });
-    if (error) {
-      toast.error(`Não foi possível salvar: ${error.message}`);
-      return;
-    }
-    setChargeFor(null);
-    setCDesc("");
-    setCAmount("");
-    await load();
-  }
-
-  async function setPaid(charge: Charge, paid: boolean) {
+  async function setPaid(charge: Charge) {
     const { error } = await supabase
       .from("clinic_charges")
-      .update({ paid_at: paid ? new Date().toISOString() : null })
+      .update({ paid_at: new Date().toISOString() })
       .eq("id", charge.id);
     if (error) toast.error(`Não foi possível salvar: ${error.message}`);
-    await load();
-  }
-
-  async function removeCharge(charge: Charge) {
-    const { error } = await supabase.from("clinic_charges").delete().eq("id", charge.id);
-    if (error) toast.error(`Não foi possível excluir: ${error.message}`);
     await load();
   }
 
@@ -183,14 +167,28 @@ export default function PlanosPage() {
   const openTotal = open.reduce((sum, c) => sum + c.amount, 0);
   const overdueTotal = overdue.reduce((sum, c) => sum + c.amount, 0);
 
+  const chargesOf = (planId: string) => charges.filter((c) => c.plan_id === planId);
+  const inTab = plans.filter((p) => p.status === tab);
+  const term = search.trim().toLowerCase();
+  const visible = inTab.filter((p) => {
+    if (term && !p.patient_name.toLowerCase().includes(term)) return false;
+    if (financeFilter && planFinance(p, chargesOf(p.id), today).state !== financeFilter) return false;
+    return true;
+  });
+
   return (
     <div className="grid gap-6">
-      {/* What is owed */}
-      <Panel title="Pendências financeiras" tone="red">
+      {!extras && loaded && (
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">{EXTRAS_HINT}</p>
+        </div>
+      )}
+
+      <Panel title="Parcelas em aberto" tone="red">
         <p className="text-sm text-muted-foreground">
           {open.length === 0
-            ? "Nenhuma cobrança em aberto."
-            : `${brl(openTotal)} em aberto em ${open.length} ${open.length === 1 ? "cobrança" : "cobranças"}${overdue.length > 0 ? `, sendo ${brl(overdueTotal)} em atraso` : ""}.`}
+            ? "Nenhuma parcela em aberto."
+            : `${brl(openTotal)} em aberto em ${open.length} ${open.length === 1 ? "parcela" : "parcelas"}${overdue.length > 0 ? `, sendo ${brl(overdueTotal)} em atraso` : ""}.`}
         </p>
         {open.length > 0 && (
           <ul className="mt-3 divide-y divide-border">
@@ -214,8 +212,8 @@ export default function PlanosPage() {
                     </span>
                   </span>
                   {canEdit && (
-                    <Button variant="outline" size="sm" onClick={() => setPaid(c, true)}>
-                      Marcar como pago
+                    <Button variant="outline" size="sm" onClick={() => setPaid(c)}>
+                      Marcar como paga
                     </Button>
                   )}
                 </li>
@@ -225,204 +223,102 @@ export default function PlanosPage() {
         )}
       </Panel>
 
-      {/* New plan */}
-      {canEdit && (
-        <Panel title="Novo plano" tone="navy">
-          <form
-            onSubmit={addPlan}
-            className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_10rem_10rem_auto]"
-          >
-            <div className="grid gap-2">
-              <Label htmlFor="pl-name">Paciente</Label>
-              <Input
-                id="pl-name"
-                value={pName}
-                onChange={(e) => setPName(e.target.value)}
-                placeholder="Nome completo"
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="pl-kind">Plano</Label>
-              <select
-                id="pl-kind"
-                value={pKind}
-                onChange={(e) => setPKind(e.target.value as PlanKind)}
-                className={`${selectClass} h-9`}
-              >
-                <option value="acompanhamento">Acompanhamento</option>
-                <option value="emagrecimento">Emagrecimento</option>
-              </select>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="pl-start">Início</Label>
-              <Input id="pl-start" type="date" value={pStart} onChange={(e) => setPStart(e.target.value)} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="pl-end">Fim (opcional)</Label>
-              <Input id="pl-end" type="date" value={pEnd} onChange={(e) => setPEnd(e.target.value)} />
-            </div>
-            <Button type="submit" disabled={!pName.trim()}>
-              Cadastrar
-            </Button>
-          </form>
-        </Panel>
-      )}
+      {canEdit && <NewPlanForm types={types} extras={extras} today={today} reload={load} />}
 
-      {/* Plans by kind */}
-      {KINDS.map(({ kind, title }) => {
-        const all = plans.filter((p) => p.kind === kind);
-        const active = all.filter((p) => p.status === "active");
-        const visible = showEnded ? all : active;
-        return (
-          <Panel key={kind} title={title} tone={kind === "acompanhamento" ? "violet" : "yellow"}>
-            <p className="text-sm text-muted-foreground">
-              {active.length} {active.length === 1 ? "paciente ativo" : "pacientes ativos"}
-              {all.length > active.length ? `, ${all.length - active.length} encerrados` : ""}
-            </p>
-            <ul className="mt-3 divide-y divide-border">
-              {visible.length === 0 && (
-                <li className="py-3 text-sm text-muted-foreground">Nenhum paciente neste plano.</li>
-              )}
-              {visible.map((plan) => {
-                const mine = charges.filter((c) => c.plan_id === plan.id);
-                const paid = mine.filter((c) => c.paid_at);
-                return (
-                  <li key={plan.id} className="py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span className="min-w-0">
-                        <span
-                          className={
-                            plan.status === "ended"
-                              ? "block truncate text-sm text-muted-foreground"
-                              : "block truncate text-sm font-medium text-foreground"
-                          }
-                        >
-                          {plan.patient_name}
-                          {plan.status === "ended" ? " (encerrado)" : ""}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {plan.starts_on ? `Início ${brDate(plan.starts_on)}` : "Sem data de início"}
-                          {plan.ends_on ? ` · fim ${brDate(plan.ends_on)}` : ""}
-                          {mine.length > 0
-                            ? ` · ${paid.length} de ${mine.length} cobranças pagas`
-                            : " · sem cobranças"}
-                        </span>
-                      </span>
-                      {canEdit && (
-                        <span className="flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setChargeFor(chargeFor === plan.id ? null : plan.id);
-                              setCDue(today);
-                            }}
-                          >
-                            Nova cobrança
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-muted-foreground"
-                            onClick={() =>
-                              setPlanStatus(plan, plan.status === "active" ? "ended" : "active")
-                            }
-                          >
-                            {plan.status === "active" ? "Encerrar" : "Reativar"}
-                          </Button>
-                        </span>
-                      )}
-                    </div>
-
-                    {chargeFor === plan.id && (
-                      <form
-                        onSubmit={(e) => addCharge(e, plan)}
-                        className="mt-3 grid items-end gap-3 rounded-lg border border-border p-3 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_auto]"
-                      >
-                        <div className="grid gap-2">
-                          <Label htmlFor={`c-desc-${plan.id}`}>Descrição</Label>
-                          <Input
-                            id={`c-desc-${plan.id}`}
-                            value={cDesc}
-                            onChange={(e) => setCDesc(e.target.value)}
-                            placeholder="Ex.: parcela 1 de 3"
-                          />
-                        </div>
-                        <div className="grid gap-2">
-                          <Label htmlFor={`c-amount-${plan.id}`}>Valor (R$)</Label>
-                          <Input
-                            id={`c-amount-${plan.id}`}
-                            inputMode="decimal"
-                            value={cAmount}
-                            onChange={(e) => setCAmount(e.target.value)}
-                            placeholder="1.450,00"
-                          />
-                        </div>
-                        <div className="grid gap-2">
-                          <Label htmlFor={`c-due-${plan.id}`}>Vencimento</Label>
-                          <Input
-                            id={`c-due-${plan.id}`}
-                            type="date"
-                            value={cDue}
-                            onChange={(e) => setCDue(e.target.value)}
-                          />
-                        </div>
-                        <Button type="submit">Salvar</Button>
-                      </form>
-                    )}
-
-                    {mine.length > 0 && (
-                      <ul className="mt-2 grid gap-1">
-                        {mine.map((c) => (
-                          <li
-                            key={c.id}
-                            className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
-                          >
-                            <span>
-                              {brDate(c.due_on)} · {brl(c.amount)}
-                              {c.description ? ` · ${c.description}` : ""} ·{" "}
-                              {c.paid_at
-                                ? "pago"
-                                : c.due_on < today
-                                  ? "em atraso"
-                                  : "em aberto"}
-                            </span>
-                            {canEdit && (
-                              <span className="flex items-center gap-3">
-                                <button
-                                  type="button"
-                                  className="text-primary underline-offset-2 hover:underline"
-                                  onClick={() => setPaid(c, !c.paid_at)}
-                                >
-                                  {c.paid_at ? "Desfazer pagamento" : "Marcar como pago"}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="underline-offset-2 hover:underline"
-                                  onClick={() => removeCharge(c)}
-                                >
-                                  Excluir
-                                </button>
-                              </span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
-        );
-      })}
-
-      {plans.some((p) => p.status === "ended") && (
-        <div>
-          <Button variant="ghost" size="sm" onClick={() => setShowEnded((v) => !v)}>
-            {showEnded ? "Ocultar planos encerrados" : "Mostrar planos encerrados"}
-          </Button>
+      <section className="grid gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1" role="tablist" aria-label="Fase do plano">
+            {TABS.filter((t) => extras || t.status !== "new").map((t) => {
+              const count = plans.filter((p) => p.status === t.status).length;
+              const active = tab === t.status;
+              return (
+                <button
+                  key={t.status}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(t.status)}
+                  className={
+                    active
+                      ? "rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground"
+                      : "rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
+                  }
+                >
+                  {t.label} ({count})
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar paciente"
+              aria-label="Buscar paciente"
+              className="h-8 w-48"
+            />
+            <select
+              value={financeFilter}
+              onChange={(e) => setFinanceFilter(e.target.value as FinanceState | "")}
+              aria-label="Situação financeira"
+              className={selectClass}
+            >
+              <option value="">Qualquer situação financeira</option>
+              {FINANCE_FILTERS.map((f) => (
+                <option key={f} value={f}>
+                  {FINANCE_LABEL[f]}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        {visible.length === 0 ? (
+          <div className="rounded-xl border border-border bg-card p-6">
+            <p className="text-sm text-muted-foreground">
+              {!loaded
+                ? "Carregando planos…"
+                : inTab.length === 0
+                  ? "Nenhum plano nesta fase."
+                  : "Nenhum plano com esse filtro."}
+            </p>
+          </div>
+        ) : (
+          <div className="grid items-start gap-4 xl:grid-cols-2">
+            {visible.map((plan) => (
+              <PlanCard
+                key={plan.id}
+                plan={plan}
+                charges={chargesOf(plan.id)}
+                sessions={sessions}
+                types={types}
+                psychologists={psychologists}
+                today={today}
+                canEdit={canEdit}
+                extras={extras}
+                reload={load}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {extras && (
+        <section className="grid gap-4">
+          <div>
+            <Button variant="ghost" size="sm" onClick={() => setShowSettings((v) => !v)}>
+              {showSettings
+                ? "Ocultar tipos de plano e psicólogos"
+                : `Tipos de plano (${types.length}) e psicólogos (${psychologists.length})`}
+            </Button>
+          </div>
+          {showSettings && (
+            <>
+              <PlanTypesPanel types={types} canEdit={canEdit} reload={load} />
+              <PsychologistsPanel psychologists={psychologists} canEdit={canEdit} reload={load} />
+            </>
+          )}
+        </section>
       )}
     </div>
   );
