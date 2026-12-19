@@ -13,6 +13,7 @@ import {
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { PHONE_REPLY_QUIET_MS } from '@/lib/whatsapp/coexistence'
+import { cleanSchedule, isWithinSchedule } from './schedule'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 import {
   ATTENDANCE_CONFIRMED_TEXT,
@@ -83,6 +84,16 @@ export async function dispatchInboundToAiReply(
 
     const config = await loadAiConfig(db, accountId)
     if (!config || !config.autoReplyEnabled) return
+
+    // Optional days and hours for the bot. Outside them the message
+    // waits in the inbox for a person. A missing column (migration 070
+    // not run) or any error reads as "no schedule".
+    const { data: scheduleRow } = await db
+      .from('ai_configs')
+      .select('auto_reply_schedule')
+      .eq('account_id', accountId)
+      .maybeSingle()
+    if (!isWithinSchedule(cleanSchedule(scheduleRow?.auto_reply_schedule))) return
 
     // Deterministic, user-configured responders win over the LLM — the
     // caller already excludes messages a Flow consumed. Message-level
