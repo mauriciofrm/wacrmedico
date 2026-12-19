@@ -40,6 +40,9 @@ export interface AgendaSettings {
   followupTemplateName: string
   /** Google review page offered to patients who liked the visit. */
   reviewLink: string
+  /** Up to three invitation texts written by the clinic; one is sent
+   *  as written. Empty = the AI words the invitation itself. */
+  reviewMessages: string[]
 }
 
 export interface DayOverride {
@@ -97,6 +100,7 @@ export function defaultSettings(): AgendaSettings {
     followupHoursAfter: 2,
     followupTemplateName: '',
     reviewLink: '',
+    reviewMessages: [],
   }
 }
 
@@ -160,6 +164,7 @@ export function settingsFromRow(
     followupTemplateName:
       typeof row.followup_template_name === 'string' ? row.followup_template_name : '',
     reviewLink: typeof row.review_link === 'string' ? row.review_link : '',
+    reviewMessages: cleanReviewMessages(row.review_messages),
   }
 }
 
@@ -177,7 +182,53 @@ export function settingsToRow(s: AgendaSettings) {
     reminder_template_name: s.reminderTemplateName.trim() || null,
     reminder_template_language: s.reminderTemplateLanguage.trim() || 'pt_BR',
     ...followupToRow(s),
+    ...reviewMessagesToRow(s),
   }
+}
+
+export const REVIEW_MESSAGES_MAX = 3
+export const REVIEW_MESSAGE_MAX_CHARS = 1000
+
+/** Keep the texts the clinic wrote: no empty ones, at most three,
+ *  line breaks untouched apart from Windows line endings. */
+export function cleanReviewMessages(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.replace(/\r\n?/g, '\n').trim().slice(0, REVIEW_MESSAGE_MAX_CHARS))
+    .filter(Boolean)
+    .slice(0, REVIEW_MESSAGES_MAX)
+}
+
+/** The column added by migration 067, kept apart for the same reason
+ *  as `followupToRow`. */
+export function reviewMessagesToRow(s: AgendaSettings) {
+  return { review_messages: cleanReviewMessages(s.reviewMessages) }
+}
+
+/** One of the clinic's invitation texts, or '' when there are none. */
+export function pickReviewMessage(
+  messages: string[],
+  random: () => number = Math.random,
+): string {
+  const list = cleanReviewMessages(messages)
+  if (list.length === 0) return ''
+  return list[Math.min(list.length - 1, Math.floor(random() * list.length))]
+}
+
+/**
+ * The invitation exactly as the clinic wrote it, with the review link
+ * in place of `{link}` — or on a line of its own at the end when the
+ * text has no `{link}` and does not already carry the link.
+ */
+export function renderReviewMessage(template: string, reviewLink: string): string {
+  const link = reviewLink.trim()
+  const text = template.replace(/\r\n?/g, '\n').trim()
+  if (/\{link\}/i.test(text)) {
+    return text.replace(/\{link\}/gi, link).replace(/[ \t]+$/gm, '').trim()
+  }
+  if (!link || text.includes(link)) return text
+  return `${text}\n${link}`
 }
 
 /** The columns added by migration 064, kept apart so a database that

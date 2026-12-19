@@ -6,7 +6,12 @@ import {
   withReviewLink,
   type AgendaForAi,
 } from './ai-booking'
-import { defaultSettings } from './slots'
+import {
+  cleanReviewMessages,
+  defaultSettings,
+  pickReviewMessage,
+  renderReviewMessage,
+} from './slots'
 
 describe('followupText', () => {
   it('greets by first name and asks about the visit', () => {
@@ -50,6 +55,7 @@ describe('buildAgendaPrompt — feedback', () => {
       ...defaultSettings(),
       followupEnabled: true,
       reviewLink: 'https://g.page/r/abc/review',
+      reviewMessages: [],
     },
     free: [],
     upcoming: [],
@@ -65,7 +71,57 @@ describe('buildAgendaPrompt — feedback', () => {
     expect(prompt).toContain('https://g.page/r/abc/review')
   })
 
+  it('leaves the invitation to the clinic when it wrote its own', () => {
+    const prompt = buildAgendaPrompt({
+      ...base,
+      settings: { ...base.settings, reviewMessages: ['Avalie a gente'] },
+    })
+    expect(prompt).toContain('do NOT ask for a review')
+    expect(prompt).not.toContain('https://g.page/r/abc/review')
+  })
+
   it('says nothing about feedback when no question is pending', () => {
     expect(buildAgendaPrompt({ ...base, pendingFeedback: null })).not.toContain('AVALIOU')
+  })
+})
+
+describe('review invitation texts', () => {
+  const link = 'https://g.page/r/abc/review'
+
+  it('keeps line breaks and bold marks as written', () => {
+    const text = '*Um convite especial*. ☺️\n*Sua avaliação ajuda outras pessoas*.\n*Agradecemos* ☺️'
+    expect(renderReviewMessage(text, link)).toBe(`${text}\n${link}`)
+  })
+
+  it('puts the link where {link} is', () => {
+    expect(renderReviewMessage('Avalie aqui:\n{link}\nObrigada!', link)).toBe(
+      `Avalie aqui:\n${link}\nObrigada!`,
+    )
+  })
+
+  it('does not repeat a link the text already has', () => {
+    expect(renderReviewMessage(`Avalie: ${link}`, link)).toBe(`Avalie: ${link}`)
+  })
+
+  it('works without a link', () => {
+    expect(renderReviewMessage('Avalie a gente\n{link}', '')).toBe('Avalie a gente')
+    expect(renderReviewMessage('Avalie a gente', '')).toBe('Avalie a gente')
+  })
+
+  it('normalises Windows line endings', () => {
+    expect(renderReviewMessage('a\r\nb', '')).toBe('a\nb')
+  })
+
+  it('drops empty texts and keeps at most three', () => {
+    expect(cleanReviewMessages(['a', '  ', 'b', 'c', 'd', 5])).toEqual(['a', 'b', 'c'])
+    expect(cleanReviewMessages(null)).toEqual([])
+  })
+
+  it('alternates between the texts', () => {
+    const list = ['um', 'dois', 'três']
+    expect(pickReviewMessage(list, () => 0)).toBe('um')
+    expect(pickReviewMessage(list, () => 0.5)).toBe('dois')
+    expect(pickReviewMessage(list, () => 0.999)).toBe('três')
+    expect(pickReviewMessage([], () => 0)).toBe('')
   })
 })

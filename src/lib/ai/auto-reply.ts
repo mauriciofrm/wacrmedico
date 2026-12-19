@@ -28,6 +28,7 @@ import {
   parseBooking,
   type AgendaForAi,
 } from '@/lib/agenda/ai-booking'
+import { pickReviewMessage, renderReviewMessage } from '@/lib/agenda/slots'
 
 /** Sent to the customer when the bot steps aside without a reply of its own. */
 const HANDOFF_NOTICE_TEXT =
@@ -283,13 +284,22 @@ export async function dispatchInboundToAiReply(
     // Record the appointment the bot proposed, now that we know this
     // reply is the one going out. The server re-validates the slot; on
     // a miss the customer hears that instead of a false confirmation.
+    let reviewInvite = ''
     if (confirming && agenda?.pendingConfirmation) {
       await confirmFromAi(db, accountId, agenda.pendingConfirmation.id)
       if (!text && !parsed.booking) text = ATTENDANCE_CONFIRMED_TEXT
     }
     if (feedback === 'positive' && agenda?.pendingFeedback) {
       await recordFeedbackFromAi(db, accountId, agenda.pendingFeedback.id, 'positive')
-      text = withReviewLink(text || FEEDBACK_THANKS_TEXT, agenda.settings.reviewLink)
+      const ownInvite = pickReviewMessage(agenda.settings.reviewMessages)
+      if (ownInvite) {
+        // The clinic wrote the invitation: it goes out as its own
+        // message, word for word, after the thanks.
+        reviewInvite = renderReviewMessage(ownInvite, agenda.settings.reviewLink)
+        text = text || FEEDBACK_THANKS_TEXT
+      } else {
+        text = withReviewLink(text || FEEDBACK_THANKS_TEXT, agenda.settings.reviewLink)
+      }
     }
     if (parsed.booking && agenda) {
       const outcome = await bookFromAi(db, {
@@ -315,6 +325,16 @@ export async function dispatchInboundToAiReply(
       text,
       aiGenerated: true,
     })
+    if (reviewInvite) {
+      await engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text: reviewInvite,
+        aiGenerated: true,
+      })
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }

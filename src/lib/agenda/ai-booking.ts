@@ -204,12 +204,15 @@ export function buildAgendaPrompt(agenda: AgendaForAi): string {
 
   if (pendingFeedback) {
     const review = settings.reviewLink.trim()
+    const ownInvite = settings.reviewMessages.length > 0
     lines.push(
       `POST-VISIT FEEDBACK — a message was sent asking how the patient's appointment on ${pendingFeedback.label} went, and the answer is expected now. When the patient answers that question:`,
       `- Satisfied (liked it, it went well, praise): thank them warmly in one or two short sentences${
-        review
-          ? `, invite them to leave a review on Google using exactly this link: ${review}`
-          : ''
+        ownInvite
+          ? ' — do NOT ask for a review, do not mention Google and do not include any link, because the clinic\'s own review invitation is sent as a separate message right after yours'
+          : review
+            ? `, invite them to leave a review on Google using exactly this link: ${review}`
+            : ''
       }${
         settings.aiBookingEnabled
           ? ', then ask whether they would like to leave the return visit already booked (offer slots only if they say yes)'

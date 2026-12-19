@@ -18,7 +18,10 @@ import { Switch } from "@/components/ui/switch";
 import { GoogleCalendarSection } from "./google-calendar-section";
 import {
   brazilHolidays,
+  REVIEW_MESSAGES_MAX,
+  REVIEW_MESSAGE_MAX_CHARS,
   followupToRow,
+  reviewMessagesToRow,
   isTime,
   settingsToRow,
   toMinutes,
@@ -131,6 +134,16 @@ export function ScheduleDialog({
     // A database that has not run pos-consulta-receitas.sql yet lacks
     // the follow-up columns: save everything else instead of nothing.
     let followupSkipped = false;
+    // Same for a database without pos-consulta-modelos-avaliacao.sql:
+    // drop only the invitation texts first.
+    let reviewTextsSkipped = false;
+    if (error?.code === "PGRST204") {
+      for (const key of Object.keys(reviewMessagesToRow(draft))) delete row[key];
+      ({ error } = await supabase
+        .from("agenda_settings")
+        .upsert(row, { onConflict: "account_id" }));
+      reviewTextsSkipped = !error && draft.reviewMessages.some((m) => m.trim());
+    }
     if (error?.code === "PGRST204") {
       for (const key of Object.keys(followupToRow(draft))) delete row[key];
       ({ error } = await supabase
@@ -139,6 +152,14 @@ export function ScheduleDialog({
       followupSkipped = !error;
     }
     setSaving(false);
+    if (reviewTextsSkipped) {
+      toast.warning(
+        "Tudo salvo, menos as mensagens de avaliação. Falta executar o arquivo pos-consulta-modelos-avaliacao.sql no SQL Editor do Supabase.",
+      );
+      onOpenChange(false);
+      onSaved();
+      return;
+    }
     if (followupSkipped && (draft.followupEnabled || draft.reviewLink.trim())) {
       toast.warning(
         "Horários salvos, mas o pós-consulta não. Falta executar o arquivo pos-consulta-receitas.sql no SQL Editor do Supabase.",
@@ -479,6 +500,44 @@ export function ScheduleDialog({
                     onChange={(e) => setDraft((d) => ({ ...d, reviewLink: e.target.value }))}
                     placeholder="https://g.page/r/.../review"
                   />
+                </div>
+                <div className="grid gap-3 sm:col-span-2">
+                  <div>
+                    <p className="text-sm text-foreground">
+                      Mensagens pedindo a avaliação (opcional)
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Escreva até {REVIEW_MESSAGES_MAX} mensagens. Quando o paciente diz que
+                      gostou, o agente agradece e envia uma delas em seguida, exatamente como
+                      está escrita, com as quebras de linha. Havendo mais de uma, elas se
+                      alternam. Para negrito no WhatsApp, coloque o trecho entre asteriscos:
+                      *assim*. O link de avaliação entra no lugar de {"{link}"} ou, se você
+                      não usar {"{link}"}, em uma linha no final. Sem nenhuma mensagem aqui,
+                      o agente escreve o convite com as próprias palavras.
+                    </p>
+                  </div>
+                  {Array.from({ length: REVIEW_MESSAGES_MAX }, (_, i) => (
+                    <div key={i} className="grid gap-2">
+                      <Label htmlFor={`ag-fu-msg-${i}`}>Mensagem {i + 1}</Label>
+                      <textarea
+                        id={`ag-fu-msg-${i}`}
+                        rows={5}
+                        maxLength={REVIEW_MESSAGE_MAX_CHARS}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                        value={draft.reviewMessages[i] ?? ""}
+                        onChange={(e) =>
+                          setDraft((d) => {
+                            const next = Array.from(
+                              { length: REVIEW_MESSAGES_MAX },
+                              (_, j) => d.reviewMessages[j] ?? "",
+                            );
+                            next[i] = e.target.value;
+                            return { ...d, reviewMessages: next };
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
                 </div>
                 <p className="text-xs text-muted-foreground sm:col-span-2">
                   Fora das 24 horas desde a última mensagem do paciente, a pergunta precisa
