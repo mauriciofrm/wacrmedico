@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@/lib/ai/admin-client'
 import { engineSendText } from '@/lib/flows/meta-send'
 import { engineSendTemplate } from '@/lib/automations/meta-send'
-import { addDays, settingsFromRow, utcToZoned, weekdayOf } from './slots'
+import { addDays, pickReviewMessage, settingsFromRow, utcToZoned, weekdayOf } from './slots'
 
 // ============================================================
 // Appointment reminders.
@@ -61,6 +61,28 @@ export function reminderText(args: {
   const hello = first ? `Olá, ${first}!` : 'Olá!'
   const where = args.location ? ` (${args.location})` : ''
   return `${hello} Passando para lembrar da sua consulta ${whenLabel(args.day, args.today)}, às ${args.time}${where}. Você confirma a presença?`
+}
+
+/**
+ * A reminder the clinic wrote, with the appointment filled in:
+ * {nome} first name, {data} "amanhã, 05/12", {hora} "09:00",
+ * {local} the place (nothing when the appointment has none).
+ */
+export function renderReminderMessage(
+  template: string,
+  args: Parameters<typeof reminderText>[0],
+): string {
+  const first = args.patientName.trim().split(/\s+/)[0] || ''
+  return template
+    .replace(/\r\n?/g, '\n')
+    .replace(/\{nome\}/gi, first)
+    .replace(/\{data\}/gi, whenLabel(args.day, args.today))
+    .replace(/\{hora\}/gi, args.time)
+    .replace(/\{local\}/gi, args.location ?? '')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/ +([,.!?])/g, '$1')
+    .trim()
 }
 
 export async function runAppointmentReminders(now: Date = new Date()): Promise<number> {
@@ -138,15 +160,17 @@ export async function runAppointmentReminders(now: Date = new Date()): Promise<n
             contactId,
           }
           if (windowOpen) {
+            const details = {
+              patientName: appt.patient_name as string,
+              day: z.day,
+              time: z.time,
+              today: zNow.day,
+              location: (appt.location as string | null) ?? null,
+            }
+            const own = pickReviewMessage(settings.reminderMessages)
             await engineSendText({
               ...base,
-              text: reminderText({
-                patientName: appt.patient_name as string,
-                day: z.day,
-                time: z.time,
-                today: zNow.day,
-                location: (appt.location as string | null) ?? null,
-              }),
+              text: own ? renderReminderMessage(own, details) : reminderText(details),
               aiGenerated: true,
             })
             status = 'sent'

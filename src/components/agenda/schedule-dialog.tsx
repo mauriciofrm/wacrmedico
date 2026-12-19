@@ -134,15 +134,17 @@ export function ScheduleDialog({
     // A database that has not run pos-consulta-receitas.sql yet lacks
     // the follow-up columns: save everything else instead of nothing.
     let followupSkipped = false;
-    // Same for a database without pos-consulta-modelos-avaliacao.sql:
-    // drop only the invitation texts first.
+    // Same for a database without modelos-de-mensagens.sql: drop only
+    // the clinic-written texts first.
     let reviewTextsSkipped = false;
     if (error?.code === "PGRST204") {
       for (const key of Object.keys(reviewMessagesToRow(draft))) delete row[key];
       ({ error } = await supabase
         .from("agenda_settings")
         .upsert(row, { onConflict: "account_id" }));
-      reviewTextsSkipped = !error && draft.reviewMessages.some((m) => m.trim());
+      reviewTextsSkipped =
+        !error &&
+        [...draft.reviewMessages, ...draft.reminderMessages].some((m) => m.trim());
     }
     if (error?.code === "PGRST204") {
       for (const key of Object.keys(followupToRow(draft))) delete row[key];
@@ -154,7 +156,7 @@ export function ScheduleDialog({
     setSaving(false);
     if (reviewTextsSkipped) {
       toast.warning(
-        "Tudo salvo, menos as mensagens de avaliação. Falta executar o arquivo pos-consulta-modelos-avaliacao.sql no SQL Editor do Supabase.",
+        "Tudo salvo, menos as mensagens escritas por você. Falta executar o arquivo modelos-de-mensagens.sql no SQL Editor do Supabase.",
       );
       onOpenChange(false);
       onSaved();
@@ -437,6 +439,45 @@ export function ScheduleDialog({
                   aprovado, com três variáveis no texto: nome, data e horário. Sem modelo,
                   o lembrete aparece como pendência no Painel para a equipe enviar.
                 </p>
+                <div className="grid gap-3 sm:col-span-2">
+                  <div>
+                    <p className="text-sm text-foreground">
+                      Mensagens de lembrete (opcional)
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Escreva até {REVIEW_MESSAGES_MAX} mensagens. Havendo mais de uma, elas
+                      se alternam entre os pacientes. São enviadas como estão escritas, com
+                      as quebras de linha, e *asteriscos* viram negrito no WhatsApp. Use{" "}
+                      {"{nome}"}, {"{data}"}, {"{hora}"} e {"{local}"} onde esses dados devem
+                      aparecer. Termine com uma pergunta de confirmação, porque é a resposta
+                      do paciente que marca a consulta como confirmada. Estas mensagens valem
+                      dentro das 24 horas; fora delas vai o modelo aprovado na Meta. Sem
+                      nenhuma mensagem aqui, vai o lembrete padrão.
+                    </p>
+                  </div>
+                  {Array.from({ length: REVIEW_MESSAGES_MAX }, (_, i) => (
+                    <div key={i} className="grid gap-2">
+                      <Label htmlFor={`ag-rem-msg-${i}`}>Mensagem {i + 1}</Label>
+                      <textarea
+                        id={`ag-rem-msg-${i}`}
+                        rows={4}
+                        maxLength={REVIEW_MESSAGE_MAX_CHARS}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                        value={draft.reminderMessages[i] ?? ""}
+                        onChange={(e) =>
+                          setDraft((d) => {
+                            const next = Array.from(
+                              { length: REVIEW_MESSAGES_MAX },
+                              (_, j) => d.reminderMessages[j] ?? "",
+                            );
+                            next[i] = e.target.value;
+                            return { ...d, reminderMessages: next };
+                          })
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </section>

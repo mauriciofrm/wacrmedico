@@ -43,6 +43,9 @@ export interface AgendaSettings {
   /** Up to three invitation texts written by the clinic; one is sent
    *  as written. Empty = the AI words the invitation itself. */
   reviewMessages: string[]
+  /** Up to three reminder texts written by the clinic, alternated.
+   *  Empty = the built-in reminder. */
+  reminderMessages: string[]
 }
 
 export interface DayOverride {
@@ -101,6 +104,7 @@ export function defaultSettings(): AgendaSettings {
     followupTemplateName: '',
     reviewLink: '',
     reviewMessages: [],
+    reminderMessages: [],
   }
 }
 
@@ -165,6 +169,7 @@ export function settingsFromRow(
       typeof row.followup_template_name === 'string' ? row.followup_template_name : '',
     reviewLink: typeof row.review_link === 'string' ? row.review_link : '',
     reviewMessages: cleanReviewMessages(row.review_messages),
+    reminderMessages: cleanReviewMessages(row.reminder_messages),
   }
 }
 
@@ -200,10 +205,13 @@ export function cleanReviewMessages(value: unknown): string[] {
     .slice(0, REVIEW_MESSAGES_MAX)
 }
 
-/** The column added by migration 067, kept apart for the same reason
+/** The columns added by migration 067, kept apart for the same reason
  *  as `followupToRow`. */
 export function reviewMessagesToRow(s: AgendaSettings) {
-  return { review_messages: cleanReviewMessages(s.reviewMessages) }
+  return {
+    review_messages: cleanReviewMessages(s.reviewMessages),
+    reminder_messages: cleanReviewMessages(s.reminderMessages),
+  }
 }
 
 /** One of the clinic's invitation texts, or '' when there are none. */
