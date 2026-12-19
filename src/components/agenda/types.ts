@@ -37,6 +37,8 @@ export interface Appointment {
   visit_type?: string | null;
   price?: number | null;
   on_plan?: boolean | null;
+  /** Manual answer to "first visit?"; null lets the CRM work it out. */
+  first_visit?: boolean | null;
   reminder_sent_at?: string | null;
   reminder_status?: "sent" | "manual" | "failed" | null;
 }

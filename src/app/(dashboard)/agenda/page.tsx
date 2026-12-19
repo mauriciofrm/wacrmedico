@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { AppointmentDialog } from "@/components/agenda/appointment-dialog";
 import { ScheduleDialog } from "@/components/agenda/schedule-dialog";
 import { STATUS_LABEL, type Appointment } from "@/components/agenda/types";
+import { brazilHolidays, holidayOn } from "@/lib/agenda/holidays";
+import { isFirstVisit, loadDoneVisits, type DoneVisit } from "@/lib/agenda/first-visit";
 import {
   addDays,
   defaultSettings,
@@ -63,6 +65,7 @@ export default function AgendaPage() {
   const [settings, setSettings] = useState<AgendaSettings>(defaultSettings);
   const [settingsSaved, setSettingsSaved] = useState(true);
   const [overrides, setOverrides] = useState<DayOverride[]>([]);
+  const [doneVisits, setDoneVisits] = useState<DoneVisit[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [blockedSlots, setBlockedSlots] = useState<
     { id: string; starts_at: string; reason: string | null }[]
@@ -130,6 +133,11 @@ export default function AgendaPage() {
     setSettingsSaved(Boolean(s.data));
     setOverrides((o.data ?? []) as DayOverride[]);
     setAppointments((a.data ?? []) as Appointment[]);
+    void loadDoneVisits(
+      supabase,
+      accountId,
+      ((a.data ?? []) as Appointment[]).map((x) => x.contact_id),
+    ).then(setDoneVisits);
     // An error here means the blocked-slots table isn't there yet; the
     // rest of the agenda still works, so it is not a load failure.
     setBlockedSlots(b.error ? [] : (b.data ?? []));
@@ -154,6 +162,7 @@ export default function AgendaPage() {
   }, [appointments, tz]);
 
   const selected = resolveDay(selectedDay, settings, overrides);
+  const selectedHoliday = holidayOn(selectedDay);
   const dayAppointments = byDay.get(selectedDay) ?? [];
   const live = dayAppointments.filter((a) => a.status !== "cancelled");
   const cancelled = dayAppointments.filter((a) => a.status === "cancelled");
@@ -268,8 +277,77 @@ export default function AgendaPage() {
     else await load();
   }
 
+  /** Closes every national holiday still ahead in the year on screen. */
+  async function closeHolidays() {
+    if (!accountId) return;
+    const year = Number(monthStart.slice(0, 4));
+    const days = brazilHolidays(year).filter((h) => h.national && h.day >= today);
+    if (days.length === 0) {
+      toast.info(`Não há feriado nacional pela frente em ${year}.`);
+      return;
+    }
+    setBusy(true);
+    const first = days[0].day;
+    const last = days[days.length - 1].day;
+    const [existing, booked] = await Promise.all([
+      supabase
+        .from("agenda_day_overrides")
+        .select("day")
+        .eq("account_id", accountId)
+        .gte("day", first)
+        .lte("day", last),
+      supabase
+        .from("appointments")
+        .select("starts_at")
+        .eq("account_id", accountId)
+        .in("status", ["scheduled", "confirmed"])
+        .gte("starts_at", zonedToUtc(first, "00:00", tz).toISOString())
+        .lt("starts_at", zonedToUtc(addDays(last, 1), "00:00", tz).toISOString()),
+    ]);
+    if (existing.error) {
+      setBusy(false);
+      toast.error(`Não foi possível salvar: ${existing.error.message}`);
+      return;
+    }
+    // A day someone already decided on (blocked or opened) is left alone.
+    const decided = new Set((existing.data ?? []).map((r) => r.day as string));
+    const rows = days
+      .filter((h) => !decided.has(h.day))
+      .map((h) => ({
+        account_id: accountId,
+        day: h.day,
+        is_open: false,
+        start_time: null,
+        end_time: null,
+        reason: `Feriado: ${h.name}`,
+      }));
+    const { error } = rows.length
+      ? await supabase.from("agenda_day_overrides").insert(rows)
+      : { error: null };
+    setBusy(false);
+    if (error) {
+      toast.error(`Não foi possível salvar: ${error.message}`);
+      return;
+    }
+    const holidayDays = new Set(days.map((h) => h.day));
+    const withVisits = (booked.data ?? []).filter((b) =>
+      holidayDays.has(utcToZoned(b.starts_at as string, tz).day),
+    ).length;
+    if (rows.length === 0) toast.info(`Os feriados nacionais de ${year} já estavam definidos.`);
+    else toast.success(`${rows.length} ${rows.length === 1 ? "feriado fechado" : "feriados fechados"} em ${year}.`);
+    if (withVisits > 0) {
+      toast.warning(
+        `${withVisits} consulta(s) já marcada(s) em feriado continuam na agenda: avise os pacientes.`,
+      );
+    }
+    await load();
+  }
+
   async function blockDay() {
-    await upsertOverride({ is_open: false, reason: blockReason.trim() || null });
+    await upsertOverride({
+      is_open: false,
+      reason: blockReason.trim() || (selectedHoliday ? `Feriado: ${selectedHoliday.name}` : null),
+    });
     setBlockReason("");
     if (live.length > 0) {
       toast.warning(
@@ -355,6 +433,7 @@ export default function AgendaPage() {
             ).length;
             const isSelected = day === selectedDay;
             const blocked = !resolved.open && resolved.origin === "override";
+            const holiday = holidayOn(day);
             return (
               <button
                 key={day}
@@ -394,6 +473,11 @@ export default function AgendaPage() {
                     {count} {count === 1 ? "consulta" : "consultas"}
                   </span>
                 )}
+                {holiday && (resolved.open || count > 0) && (
+                  <span className="line-clamp-2 text-[11px] font-medium leading-tight text-amber-700 dark:text-amber-400">
+                    {holiday.name}
+                  </span>
+                )}
                 {count === 0 && !resolved.open && (
                   <span className="line-clamp-2 text-[11px] leading-tight text-muted-foreground">
                     {blocked ? resolved.reason || "Bloqueado" : "Fechado"}
@@ -427,6 +511,12 @@ export default function AgendaPage() {
                 ? ` · ${selected.hours.location}`
                 : ""}
             </p>
+            {selectedHoliday && selected.open && (
+              <p className="mt-0.5 text-sm font-medium text-amber-700 dark:text-amber-400">
+                {selectedHoliday.national ? "Feriado nacional" : "Ponto facultativo"}:{" "}
+                {selectedHoliday.name}. A agenda está aberta neste dia.
+              </p>
+            )}
           </div>
           {canEdit && (
             <Button size="sm" onClick={() => openNew(rows.find((r) => !r.appointment && !r.block)?.time ?? "")}>
@@ -467,6 +557,7 @@ export default function AgendaPage() {
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {[
+                        isFirstVisit(appointment, doneVisits) ? "Primeira consulta" : null,
                         appointment.location,
                         appointment.visit_type,
                         appointment.source === "ai" ? "agendada pela IA" : null,
@@ -603,6 +694,9 @@ export default function AgendaPage() {
 
         {canEdit && (
           <div className="mt-4 grid gap-2 border-t border-border pt-4">
+            <Button variant="ghost" size="sm" disabled={busy} onClick={closeHolidays}>
+              Fechar os feriados nacionais de {monthStart.slice(0, 4)}
+            </Button>
             {selected.open && selected.origin === "weekly" && (
               <>
                 <Input
@@ -611,7 +705,7 @@ export default function AgendaPage() {
                   placeholder="Motivo do bloqueio (opcional): feriado, folga…"
                 />
                 <Button variant="outline" disabled={busy} onClick={blockDay}>
-                  Bloquear este dia
+                  {selectedHoliday ? `Fechar este dia (${selectedHoliday.name})` : "Fechar este dia"}
                 </Button>
               </>
             )}

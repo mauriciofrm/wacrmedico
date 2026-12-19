@@ -86,6 +86,8 @@ export function AppointmentDialog({
   const [visitType, setVisitType] = useState("");
   const [price, setPrice] = useState("");
   const [onPlan, setOnPlan] = useState(false);
+  // "" lets the CRM work out whether it is a first visit.
+  const [firstVisit, setFirstVisit] = useState<"" | "yes" | "no">("");
   const [saving, setSaving] = useState(false);
   const [sendingNow, setSendingNow] = useState<"reminder" | "followup" | null>(null);
 
@@ -113,6 +115,9 @@ export function AppointmentDialog({
       );
       setPrice(appointment.price != null ? String(appointment.price) : "");
       setOnPlan(Boolean(appointment.on_plan));
+      setFirstVisit(
+        appointment.first_visit === true ? "yes" : appointment.first_visit === false ? "no" : "",
+      );
     } else {
       setPatientName("");
       setPatientPhone("");
@@ -125,6 +130,7 @@ export function AppointmentDialog({
       setVisitType(modalityForLocation(defaultLocation));
       setPrice("");
       setOnPlan(false);
+      setFirstVisit("");
     }
     setHits([]);
   }, [open, appointment, defaultDay, defaultTime, defaultLocation, settings.timezone]);
@@ -191,6 +197,11 @@ export function AppointmentDialog({
       visit_type: visitType.trim() || null,
       price: priceNumber,
       on_plan: onPlan,
+      // Sent only when it matters, so a database without the column
+      // (agenda-primeira-consulta.sql) keeps saving appointments.
+      ...(firstVisit !== "" || appointment?.first_visit != null
+        ? { first_visit: firstVisit === "" ? null : firstVisit === "yes" }
+        : {}),
     };
 
     setSaving(true);
@@ -209,7 +220,9 @@ export function AppointmentDialog({
         error.code === "23505"
           ? "Já existe uma consulta marcada nesse dia e horário."
           : error.code === "PGRST204"
-            ? "Falta executar o arquivo consultorio-setup.sql no SQL Editor do Supabase."
+            ? firstVisit !== ""
+              ? "Para definir a primeira consulta à mão, execute o arquivo agenda-primeira-consulta.sql no SQL Editor do Supabase."
+              : "Falta executar o arquivo consultorio-setup.sql no SQL Editor do Supabase."
             : `Não foi possível salvar: ${error.message}`,
       );
       return;
@@ -481,6 +494,21 @@ export function AppointmentDialog({
               </p>
             )}
           </fieldset>
+
+          <div className="grid gap-2">
+            <Label htmlFor="ag-first">Primeira consulta deste paciente?</Label>
+            <select
+              id="ag-first"
+              value={firstVisit}
+              disabled={!canEdit}
+              onChange={(e) => setFirstVisit(e.target.value as "" | "yes" | "no")}
+              className="h-9 rounded-lg border border-border bg-muted px-2 text-sm text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary disabled:opacity-50"
+            >
+              <option value="">Automático (sim, se nunca foi atendido pelo CRM)</option>
+              <option value="yes">Sim, é a primeira</option>
+              <option value="no">Não, já é paciente</option>
+            </select>
+          </div>
 
           <div className="grid gap-2">
             <Label htmlFor="ag-notes">Observações</Label>

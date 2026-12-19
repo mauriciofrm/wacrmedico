@@ -9,6 +9,7 @@ import { useCan } from "@/hooks/use-can";
 import { Button } from "@/components/ui/button";
 import { addDays, utcToZoned, zonedToUtc } from "@/lib/agenda/slots";
 import { STATUS_LABEL, type Appointment } from "@/components/agenda/types";
+import { isFirstVisit, loadDoneVisits, type DoneVisit } from "@/lib/agenda/first-visit";
 import { cn } from "@/lib/utils";
 import { Panel, panelLinkClass } from "./panel";
 import { CLINIC_TZ, brDate, brl, clinicToday } from "./shared";
@@ -48,6 +49,7 @@ export function TodayPanel({ showRoutine = true }: TodayPanelProps) {
   const [ready, setReady] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [reminders, setReminders] = useState<Appointment[]>([]);
+  const [doneVisits, setDoneVisits] = useState<DoneVisit[]>([]);
   const [charges, setCharges] = useState<DueCharge[]>([]);
   const [routine, setRoutine] = useState<Routine | null>(null);
 
@@ -101,6 +103,11 @@ export function TodayPanel({ showRoutine = true }: TodayPanelProps) {
     // The agenda is the minimum; without it there is nothing to show.
     if (a.error) return;
     setAppointments((a.data ?? []) as Appointment[]);
+    void loadDoneVisits(
+      supabase,
+      accountId,
+      ((a.data ?? []) as Appointment[]).map((x) => x.contact_id),
+    ).then(setDoneVisits);
     setReminders(r.error ? [] : ((r.data ?? []) as Appointment[]));
     setCharges(
       c.error
@@ -191,6 +198,7 @@ export function TodayPanel({ showRoutine = true }: TodayPanelProps) {
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {[
+                        isFirstVisit(a, doneVisits) ? "Primeira consulta" : null,
                         a.visit_type,
                         a.location && a.location !== a.visit_type ? a.location : null,
                         a.on_plan ? "Plano de acompanhamento" : "Individual",
