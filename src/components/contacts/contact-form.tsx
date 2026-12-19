@@ -14,6 +14,11 @@ import {
 } from '@/lib/contacts/dedupe';
 import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils';
 import {
+  PatientExtras,
+  savePatientExtras,
+  type PatientExtrasValue,
+} from '@/components/clinic/patient-extras';
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -57,6 +62,8 @@ export function ContactForm({
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
   const [saving, setSaving] = useState(false);
+  // Birth date and psychologist chosen for a contact not created yet.
+  const [extras, setExtras] = useState<PatientExtrasValue | null>(null);
 
   // Duplicate-phone detection for NEW contacts. `exact` (same digits)
   // hard-blocks the save; a fuzzy trunk-variant match only warns. The
@@ -79,6 +86,7 @@ export function ContactForm({
       setCompany(contact?.company ?? '');
       setSelectedTagIds(contactTags.map((ct) => ct.tag_id));
       setDupMatch(null);
+      setExtras(null);
       fetchTags();
     }
   }, [open, contact]);
@@ -189,6 +197,10 @@ export function ContactForm({
           .single();
         if (error) throw error;
         contactId = data.id;
+        if (extras && (extras.birthDate || extras.psychologistId)) {
+          const extrasError = await savePatientExtras(supabase, data.id, extras);
+          if (extrasError) toast.error(`Contato criado, mas o nascimento e o psicólogo não foram salvos: ${extrasError}`);
+        }
       }
 
       // Sync tags
@@ -335,6 +347,10 @@ export function ContactForm({
               className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
             />
           </div>
+
+          {open && (
+            <PatientExtras contactId={contact?.id ?? null} onChange={setExtras} />
+          )}
 
           <div className="space-y-2">
             <Label className="text-muted-foreground">{t('tagsLabel')}</Label>

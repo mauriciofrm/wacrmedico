@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { parseCount, type PlanType, type Psychologist } from "@/lib/clinic/plans";
+import { whatsappLink } from "@/lib/clinic/birthdays";
 import { Panel } from "../panel";
 
 interface SettingsProps {
@@ -156,6 +157,32 @@ export function PsychologistsPanel({
   const { accountId } = useAuth();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  // Patients of each psychologist, from the contact records.
+  const [patients, setPatients] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from("contacts")
+        .select("name, psychologist_id")
+        .eq("account_id", accountId)
+        .not("psychologist_id", "is", null)
+        .order("name")
+        .limit(2000);
+      if (cancelled || error) return;
+      const next: Record<string, string[]> = {};
+      for (const c of data ?? []) {
+        const id = c.psychologist_id as string;
+        (next[id] ??= []).push((c.name as string | null) || "Sem nome");
+      }
+      setPatients(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId, supabase]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -193,7 +220,8 @@ export function PsychologistsPanel({
           <li className="py-3 text-sm text-muted-foreground">Nenhum psicólogo cadastrado.</li>
         )}
         {psychologists.map((p) => (
-          <li key={p.id} className="flex flex-wrap items-center gap-3 py-2">
+          <li key={p.id} className="grid gap-1 py-2">
+            <div className="flex flex-wrap items-center gap-3">
             <Input
               aria-label="Nome"
               defaultValue={p.name}
@@ -217,11 +245,27 @@ export function PsychologistsPanel({
                 if (v !== p.phone) void update(p.id, { phone: v });
               }}
             />
+            {whatsappLink(p.phone) && (
+              <a
+                href={whatsappLink(p.phone) ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+              >
+                Abrir WhatsApp
+              </a>
+            )}
             {canEdit && (
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Excluir psicólogo" onClick={() => remove(p)}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {patients[p.id]?.length
+                ? `Pacientes: ${patients[p.id].join(", ")}`
+                : "Nenhum paciente ligado a este psicólogo no cadastro."}
+            </p>
           </li>
         ))}
       </ul>
