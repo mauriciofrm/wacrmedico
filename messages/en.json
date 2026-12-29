@@ -23,6 +23,8 @@
     "agenda": "Calendar",
     "rotina": "Routine",
     "planos": "Plans",
+
+    "pendencias": "Pending",
     "resumo": "Monthly summary",
     "inbox": "Inbox",
     "notifications": "Notifications",
@@ -52,6 +54,8 @@
     "agenda": "Calendar",
     "rotina": "Routine",
     "planos": "Plans",
+
+    "pendencias": "Pending",
     "resumo": "Monthly summary",
     "inbox": "Inbox",
     "notifications": "Notifications",

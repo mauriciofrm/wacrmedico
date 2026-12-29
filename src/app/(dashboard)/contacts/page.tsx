@@ -53,6 +53,7 @@ import {
 import { ContactForm } from '@/components/contacts/contact-form';
 import {
   pendingByContact,
+  type PendingNote,
   type PatientPending,
   type PendingAppointment,
 } from '@/lib/clinic/pending';
@@ -274,7 +275,7 @@ export default function ContactsPage() {
     });
 
     // Pending items per patient. Any of these tables may be missing.
-    const [openAppts, plans] = await Promise.all([
+    const [openAppts, plans, notes] = await Promise.all([
       supabase
         .from('appointments')
         .select('contact_id, status, starts_at, ends_at, reminder_status')
@@ -282,6 +283,12 @@ export default function ContactsPage() {
         .in('status', ['scheduled', 'confirmed'])
         .limit(1000),
       supabase.from('patient_plans').select('id, contact_id').in('contact_id', contactIds),
+      supabase
+        .from('patient_pendings')
+        .select('contact_id, due_on')
+        .in('contact_id', contactIds)
+        .eq('status', 'open')
+        .limit(2000),
     ]);
     const planContact: Record<string, string> = {};
     (plans.data ?? []).forEach((p) => {
@@ -303,6 +310,7 @@ export default function ContactsPage() {
       ),
       new Date(nowMs),
       clinicToday(),
+      (notes.data ?? []) as PendingNote[],
     );
 
     const enriched: ContactWithTags[] = contactRows.map((c) => ({

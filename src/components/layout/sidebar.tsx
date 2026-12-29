@@ -28,6 +28,7 @@ import {
   Zap,
   ListChecks,
   ClipboardList,
+  ListTodo,
   BarChart3,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
@@ -97,6 +98,7 @@ const navItems: NavItem[] = [
   { href: "/dashboard", labelKey: "dashboard", icon: LayoutDashboard },
   { href: "/agenda", labelKey: "agenda", icon: CalendarDays },
   { href: "/rotina", labelKey: "rotina", icon: ListChecks },
+  { href: "/pendencias", labelKey: "pendencias", icon: ListTodo },
   { href: "/planos", labelKey: "planos", icon: ClipboardList },
   { href: "/resumo", labelKey: "resumo", icon: BarChart3 },
   { href: "/inbox", labelKey: "inbox", icon: MessageSquare },
