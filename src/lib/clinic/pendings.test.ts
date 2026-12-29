@@ -28,9 +28,9 @@ describe('pendingBucket', () => {
 })
 
 describe('pendingWho / daysLate / matchesPending', () => {
-  it('prefers the CRM name', () => {
-    expect(pendingWho(item({ patient_name: 'Typed', contact: { id: 'c', name: 'From CRM' } }))).toBe('From CRM')
-    expect(pendingWho(item({ patient_name: 'Typed', contact: { id: 'c', name: ' ' } }))).toBe('Typed')
+  it('prefers the name written on the item', () => {
+    expect(pendingWho(item({ patient_name: 'Typed', contact: { id: 'c', name: 'From CRM' } }))).toBe('Typed')
+    expect(pendingWho(item({ patient_name: ' ', contact: { id: 'c', name: 'From CRM' } }))).toBe('From CRM')
     expect(pendingWho(item({}))).toBe('')
   })
   it('counts days across a year change', () => {

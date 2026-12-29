@@ -36,9 +36,13 @@ export const BUCKET_LABEL: Record<PendingBucket, string> = {
   closed: 'Concluídas',
 }
 
-/** The name to show: the CRM contact's, else the one typed in. */
+/**
+ * The name to show: the one written on the item, else the CRM contact's.
+ * The written one wins because a family can share one phone, and then
+ * the contact carries a single name for all of them.
+ */
 export function pendingWho(item: Pick<PendingItem, 'patient_name' | 'contact'>): string {
-  return item.contact?.name?.trim() || item.patient_name?.trim() || ''
+  return item.patient_name?.trim() || item.contact?.name?.trim() || ''
 }
 
 /** Whole days an open item is past its day (0 when it is not). */
