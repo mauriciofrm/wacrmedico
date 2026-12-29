@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysLate, matchesPending, pendingBucket, pendingWho, type PendingItem } from './pendings'
+import { cleanNote, daysLate, matchesPending, pendingBucket, pendingWho, type PendingItem } from './pendings'
 import { pendingByContact } from './pending'
 
 const item = (over: Partial<PendingItem>): PendingItem => ({
@@ -44,6 +44,17 @@ describe('pendingWho / daysLate / matchesPending', () => {
     expect(matchesPending(i, 'RELATORIO')).toBe(true)
     expect(matchesPending(i, 'maria')).toBe(false)
     expect(matchesPending(i, '  ')).toBe(true)
+  })
+})
+
+describe('cleanNote', () => {
+  it('drops tracking codes and keeps the words', () => {
+    expect(cleanNote('Criada pela Agenda (paciente novo) [agenda-retorno:ju7slb]')).toBe(
+      'Criada pela Agenda (paciente novo)',
+    )
+    expect(cleanNote('[agenda:9sfs2c]')).toBeNull()
+    expect(cleanNote('Ligar [depois das 14h]')).toBe('Ligar [depois das 14h]')
+    expect(cleanNote(null)).toBeNull()
   })
 })
 

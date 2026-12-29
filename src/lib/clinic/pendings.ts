@@ -45,6 +45,18 @@ export function pendingWho(item: Pick<PendingItem, 'patient_name' | 'contact'>):
   return item.patient_name?.trim() || item.contact?.name?.trim() || ''
 }
 
+/**
+ * A note without the tracking codes another system left in it, such as
+ * `[agenda-retorno:abc123]`. Null when nothing readable is left.
+ */
+export function cleanNote(notes: string | null | undefined): string | null {
+  const text = (notes ?? '')
+    .replace(/\s*\[[a-z][a-z-]*:[^\]\s]+\]/gi, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .trim()
+  return text || null
+}
+
 /** Whole days an open item is past its day (0 when it is not). */
 export function daysLate(dueOn: string, today: string): number {
   const ms = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dueOn}T00:00:00Z`)
