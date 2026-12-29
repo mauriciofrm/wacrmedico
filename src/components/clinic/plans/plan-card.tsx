@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -63,6 +64,8 @@ export function PlanCard({
   const type = types.find((t) => t.id === plan.plan_type_id);
   const psychologist = psychologists.find((p) => p.id === plan.psychologist_id);
 
+  // Closed, a plan takes one line of the list; "Ver mais" opens the rest.
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
     typeId: "",
@@ -258,18 +261,50 @@ export function PlanCard({
     );
   }
 
+  function progress(kind: SessionKind, total: number, label: string): string | null {
+    const slots = sessionSlots(sessions, plan.id, kind, total);
+    if (slots.length === 0) return null;
+    return `${label} ${slots.filter((s) => s.session).length} de ${slots.length}`;
+  }
+  const summary = extras
+    ? [
+        progress("medica", plan.doctor_visits, "Consultas"),
+        progress("psicologo", plan.psych_sessions, "Sessões"),
+      ].filter(Boolean)
+    : [];
+  const typeName =
+    type?.name ?? (plan.kind === "emagrecimento" ? "Plano de emagrecimento" : "Plano de acompanhamento");
+
   return (
-    <section className="grid content-start gap-4 rounded-xl border border-border bg-card p-4 shadow-sm">
+    <section className="grid content-start gap-4 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
       {confirmDialog}
       <header className="grid gap-1">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="min-w-0 text-base font-semibold text-foreground">{plan.patient_name}</h3>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="min-w-0 flex-1 basis-56">
+            <h3 className="truncate text-base font-semibold text-foreground" title={plan.patient_name}>
+              {plan.patient_name}
+            </h3>
+            <p className="truncate text-sm text-muted-foreground" title={typeName}>
+              {typeName}
+              {plan.status === "new" ? " · ainda não começou" : plan.status === "ended" ? " · finalizado" : ""}
+            </p>
+          </div>
+          {summary.length > 0 && (
+            <span className="text-sm text-muted-foreground">{summary.join(" · ")}</span>
+          )}
           <span className={`text-sm font-medium ${financeTone}`}>{FINANCE_LABEL[finance.state]}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? "Ver menos" : "Ver mais"}
+            {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </Button>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {type?.name ?? (plan.kind === "emagrecimento" ? "Plano de emagrecimento" : "Plano de acompanhamento")}
-          {plan.status === "new" ? " · ainda não começou" : plan.status === "ended" ? " · finalizado" : ""}
-        </p>
+        {open && (
         <p className="text-xs text-muted-foreground">
           {plan.starts_on ? `Início ${brDate(plan.starts_on)}` : "Sem data de início"} ·{" "}
           {plan.ends_on ? `término previsto ${brDate(plan.ends_on)}` : "término a definir"}
@@ -278,8 +313,11 @@ export function PlanCard({
             : ""}
           {!plan.contact_id ? " · sem vínculo com o cadastro" : ""}
         </p>
+        )}
       </header>
 
+      {open && (
+        <>
       {editing ? (
         <form onSubmit={saveEdit} className="grid gap-3 rounded-lg border border-border p-3">
           {extras && (
@@ -668,6 +706,8 @@ export function PlanCard({
             Excluir plano
           </Button>
         </footer>
+      )}
+        </>
       )}
     </section>
   );

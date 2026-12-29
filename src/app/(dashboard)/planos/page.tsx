@@ -284,7 +284,7 @@ export default function PlanosPage() {
             </p>
           </div>
         ) : (
-          <div className="grid items-start gap-4 xl:grid-cols-2">
+          <div className="grid gap-2">
             {visible.map((plan) => (
               <PlanCard
                 key={plan.id}
