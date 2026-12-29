@@ -181,7 +181,7 @@ export function ScheduleDialog({
       );
       return;
     }
-    toast.success("Horários de atendimento salvos.");
+    toast.success("Configurações salvas.");
     onOpenChange(false);
     onSaved();
   }
@@ -214,7 +214,7 @@ export function ScheduleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Horários de atendimento</DialogTitle>
+          <DialogTitle>Configurações e Agentes</DialogTitle>
         </DialogHeader>
 
         <div className="grid gap-6">

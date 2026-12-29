@@ -405,7 +405,7 @@ export default function AgendaPage() {
           </div>
           {canEdit && (
             <Button variant="outline" onClick={() => setScheduleOpen(true)}>
-              Horários de atendimento
+              Configurações e Agentes
             </Button>
           )}
         </div>
@@ -413,7 +413,7 @@ export default function AgendaPage() {
         {!settingsSaved && !loading && (
           <p className="mb-3 rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground">
             A agenda está com o horário padrão (segunda a sexta, 8h às 18h, consultas de
-            1 hora). Ajuste em “Horários de atendimento”.
+            1 hora). Ajuste em “Configurações e Agentes”.
           </p>
         )}
 
@@ -490,7 +490,7 @@ export default function AgendaPage() {
       </section>
 
       {/* Day */}
-      <section className="rounded-2xl border-2 border-foreground/80 bg-card p-4">
+      <section className="min-w-0 rounded-2xl border-2 border-foreground/80 bg-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             {selectedDay === today && (
@@ -551,7 +551,17 @@ export default function AgendaPage() {
                   onClick={() => openEdit(appointment)}
                   className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-emerald-500/20"
                 >
-                  <span className="min-w-0">
+                  <span
+                    className="min-w-0"
+                    title={[
+                      appointment.patient_name,
+                      isFirstVisit(appointment, doneVisits) ? "Primeira consulta" : null,
+                      appointment.location,
+                      appointment.visit_type,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  >
                     <span className="block truncate text-sm text-foreground">
                       {appointment.patient_name}
                     </span>
@@ -594,12 +604,20 @@ export default function AgendaPage() {
                   )}
                 </div>
               ) : block ? (
-                <div className="flex flex-1 items-center justify-between gap-3 px-2">
-                  <span className="min-w-0">
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-2">
+                  {/* One line each; the full text shows on hover. */}
+                  <span
+                    className="min-w-0"
+                    title={`${block.reason || "Bloqueado"} · ${
+                      isGoogleBlockReason(block.reason)
+                        ? "Compromisso na agenda do Google, sem consultas"
+                        : "Sem consultas neste horário"
+                    }`}
+                  >
                     <span className="block truncate text-sm text-foreground">
                       {block.reason || "Bloqueado"}
                     </span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block truncate text-xs text-muted-foreground">
                       {isGoogleBlockReason(block.reason)
                         ? "Compromisso na agenda do Google · sem consultas"
                         : block.reason

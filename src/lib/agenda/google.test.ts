@@ -185,7 +185,7 @@ describe('messages', () => {
 
   it('explains a read-only share', () => {
     expect(friendlyGoogleError(new GoogleApiError(403, 'forbidden', 'Forbidden'))).toContain(
-      'Fazer alterações nos eventos',
+      'Fazer alterações e ver todos os detalhes dos eventos',
     )
   })
 })

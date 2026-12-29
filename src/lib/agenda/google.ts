@@ -241,7 +241,7 @@ export function friendlyGoogleError(err: unknown, clientEmail = ''): string {
       return `Agenda não encontrada. Confira o e-mail da agenda e se ela foi compartilhada com a conta de serviço${who}.`
     }
     if (err.status === 403) {
-      return `Sem permissão para alterar a agenda. No compartilhamento com a conta de serviço${who}, escolha "Fazer alterações nos eventos".`
+      return `Sem permissão para alterar a agenda. No compartilhamento com a conta de serviço${who}, escolha "Fazer alterações e ver todos os detalhes dos eventos".`
     }
     if (err.status === 401) {
       return 'O Google recusou a chave. Envie uma chave nova.'

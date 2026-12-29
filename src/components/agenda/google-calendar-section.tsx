@@ -205,7 +205,7 @@ export function GoogleCalendarSection({
               <p>
                 A agenda precisa estar compartilhada com{" "}
                 <span className="break-all font-medium text-foreground">{serviceEmail}</span>,
-                com a permissão &quot;Fazer alterações nos eventos&quot;.
+                com a permissão &quot;Fazer alterações e ver todos os detalhes dos eventos&quot;.
               </p>
             )}
             {state.last_sync_at && (
