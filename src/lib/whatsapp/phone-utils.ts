@@ -25,7 +25,27 @@ export function phonesMatch(phone1: string, phone2: string): boolean {
   const n1 = normalizePhone(phone1)
   const n2 = normalizePhone(phone2)
   if (n1 === n2) return true
+  if (brNinthDigitVariant(n1) === n2) return true
   return isTrunkZeroVariant(n1, n2)
+}
+
+/**
+ * The other spelling of a Brazilian mobile number, or null.
+ *
+ * Brazil added a leading 9 to mobile numbers, but WhatsApp still
+ * identifies many older accounts without it, so the same person shows
+ * up as 55 31 98888-7777 and as 55 31 8888-7777. Given one digits-only
+ * form this returns the other. Landlines (subscriber number starting
+ * with 2 to 5) and numbers from other countries return null.
+ */
+export function brNinthDigitVariant(digits: string): string | null {
+  if (/^55\d{2}9[6-9]\d{7}$/.test(digits)) {
+    return digits.slice(0, 4) + digits.slice(5)
+  }
+  if (/^55\d{2}[6-9]\d{7}$/.test(digits)) {
+    return digits.slice(0, 4) + '9' + digits.slice(4)
+  }
+  return null
 }
 
 const MIN_TRUNK_MATCH_DIGITS = 8

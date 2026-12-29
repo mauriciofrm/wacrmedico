@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/use-auth';
 import {
   dedupeByPhone,
   isUniqueViolation,
+  lookupKeys,
   normalizeKey,
 } from '@/lib/contacts/dedupe';
 import {
@@ -252,7 +253,7 @@ export function ImportModal({
       );
 
       const toInsert = unique.filter((row) => {
-        if (existing.has(normalizeKey(row.phone))) {
+        if (lookupKeys(normalizeKey(row.phone)).some((k) => existing.has(k))) {
           skipped++;
           return false;
         }

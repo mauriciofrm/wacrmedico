@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  brNinthDigitVariant,
   normalizePhone,
   parseInternationalPhone,
   phonesMatch,
@@ -46,11 +47,23 @@ export async function findExistingContact(
     .from("contacts")
     .select("*")
     .eq("account_id", accountId)
-    .in("phone_normalized", phoneVariants(normalized));
+    .in("phone_normalized", lookupKeys(normalized));
 
   if (error || !data) return null;
 
   return pickBestPhoneMatch(data as ExistingContact[], phone);
+}
+
+/**
+ * Every stored spelling that counts as the same number: the trunk-zero
+ * variants plus, for Brazilian mobiles, the form with or without the
+ * leading 9.
+ */
+export function lookupKeys(normalized: string): string[] {
+  const keys = new Set(phoneVariants(normalized));
+  const ninth = brNinthDigitVariant(normalized);
+  if (ninth) keys.add(ninth);
+  return [...keys];
 }
 
 export function pickBestPhoneMatch<T extends { phone: string }>(

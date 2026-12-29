@@ -252,3 +252,20 @@ describe("isRecipientNotAllowedError", () => {
     expect(isRecipientNotAllowedError("")).toBe(false);
   });
 });
+
+describe("brNinthDigitVariant", () => {
+  it("returns the other spelling of a Brazilian mobile", async () => {
+    const { brNinthDigitVariant, phonesMatch } = await import("./phone-utils");
+    expect(brNinthDigitVariant("5531988887777")).toBe("553188887777");
+    expect(brNinthDigitVariant("553188887777")).toBe("5531988887777");
+    expect(phonesMatch("+55 31 98888-7777", "553188887777")).toBe(true);
+  });
+
+  it("leaves landlines and other countries alone", async () => {
+    const { brNinthDigitVariant, phonesMatch } = await import("./phone-utils");
+    expect(brNinthDigitVariant("553133334444")).toBeNull();
+    expect(brNinthDigitVariant("14155551212")).toBeNull();
+    expect(brNinthDigitVariant("5531988887")).toBeNull();
+    expect(phonesMatch("5531988887777", "5531988887778")).toBe(false);
+  });
+});
